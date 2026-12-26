@@ -65,6 +65,8 @@ body.big #board{width:max(240px,min(100%,calc(100vh - 96px)));width:max(240px,mi
 body.big #play .row{justify-content:center!important}
 dialog svg.play{width:min(100%,260px)}
 dialog .tap{cursor:pointer;outline:none}dialog .tap:focus-visible{stroke:var(--accent);stroke-width:3}
+.nochance .pc{display:none}
+#ask{width:100%;margin:8px 0}
 </style>
 <main>
 <div class="col" id="play">
@@ -89,7 +91,7 @@ dialog .tap{cursor:pointer;outline:none}dialog .tap:focus-visible{stroke:var(--a
     </div>
     <p class="mute">New to Go? Try 9×9, Gentle, with a 4 stone handicap (a head start).</p>
   </div>
-  <div class="panel"><div class="row" style="justify-content:space-between"><h2>Coach</h2><button id="ask" class="main">Ask for advice (3 left)</button></div><div id="coach" aria-live="polite"></div><button id="retry" hidden>Replay my costliest move</button></div>
+  <div class="panel"><div class="row" style="justify-content:space-between"><h2>Coach</h2><button id="coachon" aria-pressed="false">Coach: off</button></div><button id="ask" class="main" hidden>Ask for advice (3 left)</button><div id="coach" aria-live="polite"></div><button id="retry" hidden>Replay my costliest move</button></div>
   <div class="panel">
     <div class="row" style="justify-content:space-between"><h2>Game review</h2><button id="review" aria-pressed="false">Game review: off</button></div>
     <div id="report" aria-live="polite"></div>
@@ -520,7 +522,7 @@ if(typeof module!=='undefined')module.exports={reviewGame,ownership,playoutMove,
 const $=id=>document.getElementById(id);
 const LEVELS=[{ms:1500,sims:250,sloppy:true},{ms:2500,sims:2500},{ms:6000,sims:20000},{ms:12000,sims:80000}];
 const FOCUS=[
- ['Free play','Play your own way. The coach still watches your moves.',null],
+ ['Free play','Play your own way. Turn the coach on to get comments.',null],
  ['Corners, then sides','Corners need the fewest stones to hold ground, then sides, then the center. Spend your first moves near the corners.',(b,p,n)=>n<=4?(cornerDist(b,p)<=(b.n>9?4:3)&&b.line(p)>=3):null],
  ['Third and fourth line','In the opening, the third line secures territory and the fourth builds influence toward the center. Lines one and two are usually too small early on.',(b,p,n)=>n<=8?(b.line(p)===3||b.line(p)===4):null],
  ['Stay connected','Connected stones share liberties and are hard to kill. Keep your stones linked, and cut the opponent where you can.',(b,p,n,me)=>n>1?[...b.d4,...b.diag].some(d=>b.c[p+d]===me):null],
@@ -575,8 +577,8 @@ function newGame(){
   /* handicap stones are the player's head start, so a random draw with handicap gives Black */
   const me=pick||(hc||Math.random()<0.5?1:2);
   G={asks:3,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:Date.now(),log:[],result:null,guess:0,guessed:0,n,me,hc,b,komi:hc?0.5:7.5,level:+$('level').value,hist:[],seen:new Set([b.c.join('')]),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
-  cursor=null;$('coach').innerHTML='<p>Welcome. Tap where two lines cross to place a stone. Stuck? Press <b>Hint</b>. I will comment when a move costs you. Words with a dotted underline can be tapped for a definition.</p>';
-  if(!pick)say(`<p><b>You play ${me===1?'Black':'White'}.</b> ${hc?'Handicap stones go to you, so Random gives you Black.':me===1?'You move first.':'The opponent moves first.'}</p>`,true);
+  cursor=null;$('coach').innerHTML=coachOn?WELCOME:COACH_OFF;
+  if(!pick)say(`<p><b>You play ${me===1?'Black':'White'}.</b> ${hc?'Handicap stones go to you, so Random gives you Black.':me===1?'You move first.':'The opponent moves first.'}</p>`,true,true);
   $('drill').textContent='';relearn();next();
 }
 function snapshot(){return{h:G.hist.length,log:G.log.length,guess:G.guess,guessed:G.guessed,b:G.b.clone(),seen:new Set(G.seen),graph:G.graph.slice(),mine:G.mine,hits:G.hits,tries:G.tries};}
@@ -623,9 +625,9 @@ function aiMove(res){
     const drop=j.before-now;
     if(drop>0.12&&j.best!==j.played){
       const big=drop>0.22;
-      say(`<p class="warn"><b>${big?'Costly move':'Questionable move'}: ${coord(j.snap.b,j.played)}</b></p><p>Winning chance went from about ${pct(j.before)} to ${pct(now)}. I preferred <b>${j.best?coord(j.snap.b,j.best):'passing'}</b>, which ${describe(j.snap.b,j.best,G.me)}.</p>`);
+      say(`<p class="warn"><b>${big?'Costly move':'Questionable move'}: ${coord(j.snap.b,j.played)}</b></p><p><span class="pc">Winning chance went from about ${pct(j.before)} to ${pct(now)}. </span>I preferred <b>${j.best?coord(j.snap.b,j.best):'passing'}</b>, which ${describe(j.snap.b,j.best,G.me)}.</p>`);
       if(!G.worst||drop>G.worst.drop)G.worst={drop,snap:j.snap,move:j.played};
-    }else say(`<p>${j.best===j.played?'You found the move I would have played.':'Reasonable move.'} Winning chance is about ${pct(now)}.</p>`);
+    }else say(`<p>${j.best===j.played?'You found the move I would have played.':'Reasonable move.'}<span class="pc"> Winning chance is about ${pct(now)}.</span></p>`);
   }
   place(m,col);
   const atari=b.pts.filter(p=>G.b.c[p]===G.me&&G.b.inAtari(G.b.head[p]));
@@ -634,7 +636,11 @@ function aiMove(res){
   next();
 }
 const pct=v=>Math.round(v*100)+'%';
-function say(h,add){if(add)$('coach').innerHTML+=h;else $('coach').innerHTML=h;}
+let coachOn=false;try{coachOn=localStorage.getItem('sensei-coach')==='on';}catch(e){}
+const COACH_OFF='<p class="mute">The coach is off. Turn it on for comments on your moves and advice.</p>';
+const WELCOME='<p>Welcome. Tap where two lines cross to place a stone. Stuck? Press <b>Hint</b>. I will comment when a move costs you. Words with a dotted underline can be tapped for a definition.</p>';
+/* notices (score, game over) always show; the coach's own comments only when it is on */
+function say(h,add,notice){if(!coachOn&&!notice)return;if(add)$('coach').innerHTML+=h;else $('coach').innerHTML=h;}
 function status(t){$('status').textContent=t;}
 function place(p,col){G.preDone=false;if(!G.branch){if(reviewKey){cancelReview();reviewPanel();}G.log.push(p);G.result=null;}G.b.play(p,col);G.seen.add(G.b.c.join(''));G.hint=null;G.pre=null;if(!G.branch)saveGame();}
 
@@ -664,7 +670,7 @@ function drill(b,p,col){
 function showHint(){
   const b=G.b,res=G.pre,top=res.moves.slice(0,3).filter((m,i)=>!i||m.n>res.moves[0].n*0.15);
   G.hint=top;draw();
-  say('<p><b>Ideas to compare</b></p><ol>'+top.map(m=>`<li><b>${m.move?coord(b,m.move):'Pass'}</b> ${describe(b,m.move,b.toPlay)} (about ${pct(m.win)})</li>`).join('')+'</ol><p class="mute">Try to explain to yourself why each could work before choosing.</p>');
+  say('<p><b>Ideas to compare</b></p><ol>'+top.map(m=>`<li><b>${m.move?coord(b,m.move):'Pass'}</b> ${describe(b,m.move,b.toPlay)}<span class="pc"> (about ${pct(m.win)})</span></li>`).join('')+'</ol><p class="mute">Try to explain to yourself why each could work before choosing.</p>');
 }
 function finish(){
   stop();status('Counting…');G.over={dead:new Set()};draw();
@@ -677,14 +683,14 @@ function showScore(){
   /* a result only counts once the game is really over */
   if(G.b.passes>=2||G.b.moveNo>G.n*G.n*0.5){G.result=win?'win':'loss';saveGame();startReview();}
   status(`${win?'You win':'Opponent wins'} by ${Math.abs(diff)} points`);
-  say(`<p><b>Black ${r.b}</b> vs <b>White ${r.w} + ${G.komi}</b></p><p>Crossed stones are counted as dead. If I judged a group wrong, tap it to switch. Press Hide score to keep playing.</p>`);
+  say(`<p><b>Black ${r.b}</b> vs <b>White ${r.w} + ${G.komi}</b></p><p>Crossed stones are counted as dead. If I judged a group wrong, tap it to switch. Press Hide score to keep playing.</p>`,false,true);
 }
 function graph(){
   const d=G.graph,s=$('graph');
   const pts=d.map((v,i)=>`${d.length>1?i/(d.length-1)*300:150},${67-v*64}`).join(' ');
   s.innerHTML=`<line x1="0" y1="35" x2="300" y2="35" stroke="var(--line)" stroke-dasharray="4"/>`+(d.length>1?`<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>`:'');
   $('graphnote').textContent=d.length?`Latest estimate ${pct(d[d.length-1])}. The dashed line is even.`:'Appears after your first couple of moves. It is an estimate.';
-  $('retry').hidden=!G.worst||!!G.branch;
+  $('retry').hidden=!coachOn||!G.worst||!!G.branch;
 }
 
 /* ---- saved games ---- */
@@ -836,10 +842,15 @@ function showAdvice(){
   draw();
 }
 $('ask').onclick=()=>{
-  if(G.ended||G.over||G.asks<1||G.hint==='advice'||(!G.branch&&G.b.toPlay!==G.me))return;
+  if(!coachOn||G.ended||G.over||G.asks<1||G.hint==='advice'||(!G.branch&&G.b.toPlay!==G.me))return;
   if(G.pre&&(G.pre.sims>=1200||G.preDone))showAdvice();else{G.hint='advice';say('<p>Scanning the board…</p>');}
 };
+$('coachon').onclick=()=>{coachOn=!coachOn;try{localStorage.setItem('sensei-coach',coachOn?'on':'off');}catch(e){}
+  if(G.hint==='advice')G.hint=null;
+  if(!G.over&&!G.ended)$('coach').innerHTML=coachOn?WELCOME:COACH_OFF;
+  draw();};
 function askButton(){
+  $('coachon').textContent='Coach: '+(coachOn?'on':'off');$('coachon').setAttribute('aria-pressed',coachOn);$('ask').hidden=!coachOn;
   $('ask').textContent=G.asks>0?`Ask for advice (${G.asks} left)`:'No advice left this game';
   $('ask').disabled=G.asks<1||!!G.ended||!!G.over||(!G.branch&&G.b.toPlay!==G.me);
 }
@@ -886,12 +897,12 @@ cv.addEventListener('keydown',e=>{const W=G.b.W,mv={ArrowLeft:-1,ArrowRight:1,Ar
   if(mv){e.preventDefault();const q=(cursor||G.b.pts[(G.b.pts.length-1)/2])+(cursor?mv:0);if(G.b.c[q]!==3)cursor=q;draw();status(coord(G.b,cursor)+(G.b.c[cursor]?G.b.c[cursor]===1?' black':' white':' empty'));}
   else if((e.key==='Enter'||e.key===' ')&&cursor){e.preventDefault();human(cursor);}});
 $('pass').onclick=()=>{if(!G.over)human(0);};
-$('undo').onclick=()=>{if(G.ended)return;stop();if(G.over&&G.b.passes<2){G.over=null;next();return;}const s=G.hist.pop();if(!s){G.over=null;newGame();return;}restore(s);G.judge=null;say('<p>Move taken back.</p>');next();};
+$('undo').onclick=()=>{if(G.ended)return;stop();if(G.over&&G.b.passes<2){G.over=null;next();return;}const s=G.hist.pop();if(!s){G.over=null;newGame();return;}restore(s);G.judge=null;say('<p>Move taken back.</p>',false,true);next();};
 $('hint').onclick=()=>{if(G.ended||G.over||(!G.branch&&G.b.toPlay!==G.me))return;if(G.pre&&G.pre.sims>=1200)showHint();else{G.hint='wait';say('<p>Looking…</p>');}};
 $('terr').onclick=e=>{showTerr=!showTerr;e.target.setAttribute('aria-pressed',showTerr);draw();};
 $('vary').onclick=()=>{stop();
-  if(G.branch){const k=G.branch;G.branch=null;restore(k.snap);G.hist=k.hist;G.judge=null;say('<p>Back to your real game.</p>');}
-  else{if(G.over||G.b.toPlay!==G.me)return;G.branch={snap:snapshot(),hist:G.hist.slice()};G.judge=null;say('<p><b>Sandbox.</b> Play an idea out for both colors. Use Hint to see strong replies, then go back.</p>');}
+  if(G.branch){const k=G.branch;G.branch=null;restore(k.snap);G.hist=k.hist;G.judge=null;say('<p>Back to your real game.</p>',false,true);}
+  else{if(G.over||G.b.toPlay!==G.me)return;G.branch={snap:snapshot(),hist:G.hist.slice()};G.judge=null;say('<p><b>Sandbox.</b> Play an idea out for both colors. Use Hint to see strong replies, then go back.</p>',false,true);}
   next();};
 $('score').onclick=()=>{
   if(G.ended)return;
@@ -912,7 +923,7 @@ $('end').onclick=()=>{
   if(G.branch){const k=G.branch;G.branch=null;restore(k.snap);G.hist=k.hist;}
   G.over=null;G.hint=null;G.judge=null;G.ended=true;G.result='loss';saveGame(true);draw();startReview();
   status(G.tutorial?'You ended the practice game.':'You ended the game. Opponent wins.');
-  say(`<p><b>${G.tutorial?'Practice over. It does not count as a win or loss.':'Game over: counted as a loss.'}</b> Press Start game when you are ready.</p>`);
+  say(`<p><b>${G.tutorial?'Practice over. It does not count as a win or loss.':'Game over: counted as a loss.'}</b> Press Start game when you are ready.</p>`,false,true);
 };
 /* fill the window everywhere; also use true full screen where the browser allows it */
 function big(on){
@@ -925,7 +936,7 @@ $('full').onclick=()=>big(!document.body.classList.contains('big'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)big(false);else draw();});
 addEventListener('keydown',e=>{if(e.key==='Escape')big(false);});
 let showChance=false;try{showChance=localStorage.getItem('chance')==='on';}catch(e){}
-function chance(){$('chancepanel').hidden=!showChance;$('chance').textContent='Winning chance: '+(showChance?'on':'off');$('chance').setAttribute('aria-pressed',showChance);}
+function chance(){document.body.classList.toggle('nochance',!showChance);$('chancepanel').hidden=!showChance;$('chance').textContent='Winning chance: '+(showChance?'on':'off');$('chance').setAttribute('aria-pressed',showChance);}
 $('chance').onclick=()=>{showChance=!showChance;try{localStorage.setItem('chance',showChance?'on':'off');}catch(e){}chance();};
 chance();
 FOCUS.forEach((f,i)=>$('focus').add(new Option(f[0],i)));
@@ -1025,7 +1036,7 @@ function practice(){
   $('guide').close();big(false);
   $('size').value='9';$('level').value='0';$('color').value='1';$('hc').value='4';
   newGame();G.tutorial=true;
-  say('<p><b>Practice game.</b> You are Black and already have four stones down. This game does not count as a win or loss, so take your time.</p>');draw();
+  say('<p><b>Practice game.</b> You are Black and already have four stones down. This game does not count as a win or loss, so take your time.</p>',false,true);draw();
 }
 function practiceTip(){
   const m=G.mine;
