@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1f6b54">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stone Sensei">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Stone Sensei Go</title>
+<meta name="claude:search" content="Play the board game Go (weiqi, baduk) against a computer opponent in the browser on 9x9 or 13x13. A coach offers hints, territory view, move feedback, a win-chance graph, try-a-variation mode and strategy practice goals. Wooden board with black and white stones.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Zen+Old+Mincho:wght@700&display=swap">
+<style>
+/* layout: board left, coach column right; stacks on phones */
+:root{--bg:#e9ece6;--panel:#f7f8f4;--fg:#1d2621;--mute:#5b675f;--line:#c9d0c6;--accent:#1f6b54;--on:#fff;--warn:#a3341f;--wood:#d9ab62;--ink:#3a2a12;
+--disp:'Zen Old Mincho',Georgia,serif;--body:Inter,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a17;--panel:#1d2521;--fg:#e6ece7;--mute:#9aa8a0;--line:#34403a;--accent:#6fc7a6;--on:#08150f;--warn:#ff8f74;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141a17;--panel:#1d2521;--fg:#e6ece7;--mute:#9aa8a0;--line:#34403a;--accent:#6fc7a6;--on:#08150f;--warn:#ff8f74;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
+main{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+h1{font:700 26px/1.2 var(--disp);margin:0}
+h2{font:700 16px var(--disp);margin:0 0 6px}
+.col{display:grid;gap:12px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:600 13px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:8px 11px;cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{display:grid;gap:2px;font-size:12px;color:var(--mute)}
+#board{width:100%;aspect-ratio:1;display:block;border-radius:6px;background:var(--wood);touch-action:manipulation}
+#status{font-weight:600;min-height:21px}
+.mute{color:var(--mute)}.warn{color:var(--warn)}
+ol{margin:6px 0 0;padding-left:20px}
+#report svg{display:block;width:min(100%,200px);background:var(--wood);border-radius:4px;margin:4px 0 10px}
+#report progress{width:100%;accent-color:var(--accent)}
+#graph{width:100%;height:70px;display:block}
+p{margin:4px 0}
+body.big{overflow:hidden}
+body.big #play{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;align-content:center;justify-items:center;gap:8px;
+padding:calc(env(safe-area-inset-top,0px) + 8px) max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 8px) max(8px,env(safe-area-inset-left,0px));grid-template-columns:minmax(0,1fr)}
+body.big #play>.row:first-child,body.big #chance{display:none}
+body.big #board{width:max(240px,min(100%,calc(100vh - 96px)));width:max(240px,min(100%,calc(100dvh - 96px)))}
+body.big #play .row{justify-content:center!important}
+</style>
+<main>
+<div class="col" id="play">
+  <div class="row" style="justify-content:space-between"><h1>Stone Sensei <span lang="zh">围棋</span></h1><span class="mute" id="caps"></span></div>
+  <div id="status" role="status" aria-live="polite"></div>
+  <canvas id="board" tabindex="0" aria-label="Go board. Tap to place a stone, or use arrow keys and Enter."></canvas>
+  <div class="row">
+    <button id="pass">Pass</button><button id="undo">Undo</button><button id="hint" class="main">Hint</button>
+    <button id="terr" aria-pressed="false">Show territory</button><button id="vary">Try a variation</button><button id="score">Count score</button><button id="end">End game</button><button id="full" aria-pressed="false">Full screen board</button><button id="chance" aria-pressed="true">Winning chance: on</button>
+  </div>
+</div>
+<div class="col">
+  <div class="panel">
+    <div class="row">
+      <label>Board<select id="size"><option value="9">9×9</option><option value="13">13×13</option></select></label>
+      <label>Opponent<select id="level"><option value="0">Gentle</option><option value="1" selected>Steady</option><option value="2">Strong</option><option value="3">Toughest</option></select></label>
+      <label>You play<select id="color"><option value="1">Black (first)</option><option value="2">White</option><option value="0">Random</option></select></label>
+      <label>Handicap<select id="hc"><option value="0">None</option><option value="2">2 stones</option><option value="3">3 stones</option><option value="4">4 stones</option></select></label>
+      <button id="new" class="main">New game</button>
+    </div>
+  </div>
+  <div class="panel"><div class="row" style="justify-content:space-between"><h2>Coach</h2><button id="ask" class="main">Ask for advice (3 left)</button></div><div id="coach" aria-live="polite"></div><button id="retry" hidden>Replay my costliest move</button></div>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between"><h2>Game review</h2><button id="review" aria-pressed="false">Game review: off</button></div>
+    <div id="report" aria-live="polite"></div>
+  </div>
+  <div class="panel">
+    <h2>Practice a strategy</h2>
+    <select id="focus" aria-label="Strategy to practice" style="width:100%"></select>
+    <p id="lesson"></p><p id="drill" class="mute"></p>
+  </div>
+  <div class="panel">
+    <h2>What your opponent has learned</h2>
+    <p id="record"></p><p id="habits"></p><p id="guesses" class="mute"></p>
+    <div class="row"><button id="learn" aria-pressed="true">Learn from my games: on</button><button id="forget">Forget my games</button></div>
+  </div>
+  <div class="panel" id="chancepanel">
+    <h2>Your winning chance</h2>
+    <svg id="graph" viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Winning chance over the game"></svg>
+    <p id="graphnote" class="mute"></p>
+  </div>
+  <details class="panel"><summary><b>Rules in one minute</b></summary>
+    <p>Take turns placing stones on intersections. Stones of one color that touch along lines form a group. A group's liberties are the empty points next to it; fill the last one and the group is captured. You may not play a move that leaves your own group with no liberties unless it captures, or immediately retake a ko.</p>
+    <p>A group with two separate eyes can never be captured. When both players pass, each counts stones plus surrounded empty points (Chinese scoring). White gets 7.5 points of komi for moving second (0.5 in handicap games).</p>
+  </details>
+</div>
+</main>
+<script id="engine">
+/* Go engine: Chinese rules, Monte Carlo tree search with RAVE. Runs in page, worker and Node. */
+const EMPTY=0,BLACK=1,WHITE=2,EDGE=3,PASS=0;
+class Board{
+  constructor(n){
+    this.n=n;this.W=n+2;const L=this.W*this.W;
+    this.c=new Uint8Array(L).fill(EDGE);
+    this.head=new Int16Array(L);this.next=new Int16Array(L);
+    this.libs=new Int32Array(L);this.sum=new Int32Array(L);this.sq=new Float64Array(L);this.size=new Int16Array(L);
+    this.pts=[];
+    for(let y=1;y<=n;y++)for(let x=1;x<=n;x++){const p=y*this.W+x;this.c[p]=EMPTY;this.pts.push(p);}
+    this.ko=0;this.last=0;this.toPlay=BLACK;this.moveNo=0;this.passes=0;this.caps=[0,0,0];
+    this.d4=[-this.W,-1,1,this.W];this.diag=[-this.W-1,-this.W+1,this.W-1,this.W+1];
+  }
+  copyFrom(o){this.c.set(o.c);this.head.set(o.head);this.next.set(o.next);this.libs.set(o.libs);this.sum.set(o.sum);this.sq.set(o.sq);this.size.set(o.size);
+    this.ko=o.ko;this.last=o.last;this.toPlay=o.toPlay;this.moveNo=o.moveNo;this.passes=o.passes;this.caps[1]=o.caps[1];this.caps[2]=o.caps[2];return this;}
+  clone(){return new Board(this.n).copyFrom(this);}
+  inAtari(h){return this.libs[h]*this.sq[h]===this.sum[h]*this.sum[h];}
+  atariPoint(h){return this.sum[h]/this.libs[h];}
+  addLib(h,p){this.libs[h]++;this.sum[h]+=p;this.sq[h]+=p*p;}
+  remLib(h,p){this.libs[h]--;this.sum[h]-=p;this.sq[h]-=p*p;}
+  isLegal(p,col){
+    if(p===PASS)return true;
+    if(this.c[p]!==EMPTY||p===this.ko)return false;
+    for(const d of this.d4){const q=p+d,v=this.c[q];
+      if(v===EMPTY)return true;
+      if(v===col){if(!this.inAtari(this.head[q]))return true;}
+      else if(v!==EDGE){if(this.inAtari(this.head[q]))return true;}}
+    return false;
+  }
+  play(p,col){
+    this.moveNo++;this.toPlay=3-col;this.last=p;
+    if(p===PASS){this.ko=0;this.passes++;return 0;}
+    this.passes=0;const c=this.c,head=this.head;
+    c[p]=col;head[p]=p;this.next[p]=p;this.libs[p]=0;this.sum[p]=0;this.sq[p]=0;this.size[p]=1;
+    for(const d of this.d4){const q=p+d;if(c[q]===EMPTY)this.addLib(p,q);else if(c[q]!==EDGE)this.remLib(head[q],p);}
+    for(const d of this.d4){const q=p+d;if(c[q]===col&&head[q]!==head[p])this.merge(head[p],head[q]);}
+    let taken=0,at=0;
+    for(const d of this.d4){const q=p+d;if(c[q]===3-col&&this.libs[head[q]]===0){at=q;taken+=this.remove(head[q]);}}
+    const h=head[p];
+    this.ko=(taken===1&&this.size[h]===1&&this.inAtari(h))?at:0;
+    this.caps[col]+=taken;return taken;
+  }
+  merge(a,b){
+    if(this.size[a]<this.size[b]){const t=a;a=b;b=t;}
+    let s=b;do{this.head[s]=a;s=this.next[s];}while(s!==b);
+    const t=this.next[a];this.next[a]=this.next[b];this.next[b]=t;
+    this.libs[a]+=this.libs[b];this.sum[a]+=this.sum[b];this.sq[a]+=this.sq[b];this.size[a]+=this.size[b];
+  }
+  remove(h){
+    let s=h,k=0;do{this.c[s]=EMPTY;k++;s=this.next[s];}while(s!==h);
+    do{for(const d of this.d4){const q=s+d,v=this.c[q];if(v===BLACK||v===WHITE)this.addLib(this.head[q],s);}s=this.next[s];}while(s!==h);
+    return k;
+  }
+  stones(p){const out=[];let s=p;do{out.push(s);s=this.next[s];}while(s!==p);return out;}
+  liberties(p){const set=new Set();for(const s of this.stones(p))for(const d of this.d4)if(this.c[s+d]===EMPTY)set.add(s+d);return[...set];}
+  isEye(p,col){
+    for(const d of this.d4){const v=this.c[p+d];if(v!==col&&v!==EDGE)return false;}
+    let bad=0,edge=0;for(const d of this.diag){const v=this.c[p+d];if(v===EDGE)edge=1;else if(v===3-col)bad++;}
+    return bad+edge<2;
+  }
+  /* liberties (capped at 2) and size of the group that a move at p would form */
+  after(p,col){
+    let first=0,size=1;const seen=new Set();
+    const lib=q=>{if(q===p)return false;if(!first){first=q;return false;}return q!==first;};
+    for(const d of this.d4){const q=p+d,v=this.c[q];
+      if(v===EMPTY){if(lib(q))return{libs:2,size};}
+      else if(v===col){const h=this.head[q];if(seen.has(h))continue;seen.add(h);size+=this.size[h];
+        let s=h;do{for(const e of this.d4){const r=s+e;if(this.c[r]===EMPTY&&lib(r))return{libs:2,size};}s=this.next[s];}while(s!==h);}
+      else if(v!==EDGE&&this.inAtari(this.head[q])){if(lib(q))return{libs:2,size};}
+    }
+    return{libs:first?1:0,size};
+  }
+  line(p){const x=p%this.W,y=(p/this.W)|0;return Math.min(x,y,this.n+1-x,this.n+1-y);}
+  dist(a,b){const W=this.W,dx=Math.abs(a%W-b%W),dy=Math.abs(((a/W)|0)-((b/W)|0));return dx+dy+Math.max(dx,dy);}
+  area(dead){
+    const own=new Int8Array(this.c.length),seen=new Uint8Array(this.c.length);
+    const col=p=>(dead&&dead.has(p))?EMPTY:this.c[p];
+    for(const p of this.pts){
+      const v=col(p);if(v){own[p]=v;continue;}if(seen[p])continue;
+      const region=[p];seen[p]=1;let touch=0;
+      for(let i=0;i<region.length;i++)for(const d of this.d4){const q=region[i]+d;if(this.c[q]===EDGE)continue;const w=col(q);
+        if(w)touch|=w;else if(!seen[q]){seen[q]=1;region.push(q);}}
+      if(touch===1||touch===2)for(const q of region)own[q]=touch;
+    }
+    let b=0,w=0;for(const p of this.pts){if(own[p]===1)b++;else if(own[p]===2)w++;}
+    return{b,w,own};
+  }
+}
+
+/* 3x3 shape knowledge: hane, cut and edge patterns around the last move */
+function shape(b,p,col){
+  const c=b.c,W=b.W,opp=3-col;
+  for(const[u,r]of[[-W,1],[1,W],[W,-1],[-1,-W]]){
+    const N=c[p+u],S=c[p-u],E=c[p+r],Wn=c[p-r],NE=c[p+u+r],NW=c[p+u-r];
+    for(const[x,y]of[[col,opp],[opp,col]]){
+      if(N===x){
+        for(const[e,w,ne,nw]of[[E,Wn,NE,NW],[Wn,E,NW,NE]]){
+          if(nw===y&&ne===x&&e===EMPTY&&w===EMPTY&&S===EMPTY)return true; /* hane */
+          if(nw===y&&e===y&&w!==y)return true; /* cut */
+        }
+        if(E===EMPTY&&Wn===EMPTY&&NE===y&&NW===y)return true;
+      }
+    }
+    if(S===EDGE){ if(N!==EMPTY&&(E===3-N||Wn===3-N))return true; }
+  }
+  return false;
+}
+
+/* urgent tactical moves around the last move: capture, or rescue a group in atari */
+function tactics(b,col){
+  const out=[],last=b.last;if(!last||b.c[last]===EMPTY)return out;
+  const lh=b.head[last];
+  if(b.inAtari(lh)){const a=b.atariPoint(lh);if(b.isLegal(a,col))out.push([a,b.size[lh],'capture']);}
+  const seen=[];
+  for(const d of b.d4){const q=last+d;if(b.c[q]!==col)continue;const h=b.head[q];
+    if(seen.includes(h)||!b.inAtari(h))continue;seen.push(h);
+    let s=h;do{for(const e of b.d4){const r=s+e;if(b.c[r]===3-col&&b.inAtari(b.head[r])){const a=b.atariPoint(b.head[r]);if(b.isLegal(a,col))out.push([a,b.size[h]+1,'counter']);}}s=b.next[s];}while(s!==h);
+    const run=b.atariPoint(h);
+    if(b.isLegal(run,col)&&b.after(run,col).libs>1)out.push([run,b.size[h],'escape']);
+  }
+  return out;
+}
+
+function playable(b,p,col){
+  if(!b.isLegal(p,col)||b.isEye(p,col))return false;
+  const a=b.after(p,col);
+  if(a.libs<2){ if(a.size>6)return false; if(a.size>1&&Math.random()<0.8)return false; if(Math.random()<0.5)return false; }
+  return true;
+}
+
+function playoutMove(b,col){
+  const t=tactics(b,col);
+  if(t.length&&Math.random()<0.92){let best=t[0];for(const m of t)if(m[1]>best[1])best=m;return best[0];}
+  const last=b.last;
+  if(last){
+    const cand=[];
+    for(const d of[...b.d4,...b.diag]){const q=last+d;if(b.c[q]===EMPTY&&shape(b,q,col))cand.push(q);}
+    if(cand.length&&Math.random()<0.9){const q=cand[(Math.random()*cand.length)|0];if(playable(b,q,col))return q;}
+  }
+  const n=b.pts.length;let i=(Math.random()*n)|0;const step=[1,7,11,17,19,23][(Math.random()*6)|0];
+  const s=n%step?step:1;
+  for(let k=0;k<n;k++){const p=b.pts[i];if(b.c[p]===EMPTY&&playable(b,p,col))return p;i=(i+s)%n;}
+  return PASS;
+}
+
+/* ---- learning a player's habits from their saved games ---- */
+function setupBoard(n,hc){
+  const b=new Board(n),lo=n===9?3:4,hi=n+1-lo,stars=[[hi,lo],[lo,hi],[hi,hi],[lo,lo]];
+  for(let i=0;i<hc;i++){const[x,y]=stars[i];b.play(y*b.W+x,1);}
+  b.toPlay=hc?2:1;b.last=0;b.moveNo=0;return b;
+}
+const PERMS=(()=>{const off=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];const out=[];
+  for(let t=0;t<8;t++)out.push(off.map(([x,y])=>{if(t&1)x=-x;if(t&2)y=-y;if(t&4){const s=x;x=y;y=s;}return off.findIndex(o=>o[0]===x&&o[1]===y);}));return out;})();
+function features(b,p,user){
+  const W=b.W,nb=[p-W-1,p-W,p-W+1,p-1,p+1,p+W-1,p+W,p+W+1].map(q=>{const v=b.c[q];return v===0?0:v===3?3:v===user?1:2;});
+  let best=1e9;for(const perm of PERMS){let k=0;for(let i=0;i<8;i++)k=k*4+nb[perm[i]];if(k<best)best=k;}
+  const line=Math.min(b.line(p),5);
+  let rel='none';
+  if(b.last){const dx=Math.abs(p%W-b.last%W),dy=Math.abs(((p/W)|0)-((b.last/W)|0)),a=Math.max(dx,dy);rel=a>3?'far':a+','+Math.min(dx,dy);}
+  return['s'+best+':'+line,'r'+rel,'l'+line];
+}
+function turnPoint(n,i,t){let x=i%n,y=(i/n)|0;if(t&4){const s=x;x=y;y=s;}if(t&1)x=n-1-x;if(t&2)y=n-1-y;return y*n+x;}
+/* one key for a position and all its mirror images and rotations */
+function positionKey(b,user){
+  const n=b.n,cells=b.pts.map(p=>b.c[p]===0?'.':b.c[p]===user?'u':'o');let key=null,ts=[];
+  for(let t=0;t<8;t++){const out=new Array(n*n);for(let i=0;i<n*n;i++)out[turnPoint(n,i,t)]=cells[i];const s=out.join('');
+    if(key===null||s<key){key=s;ts=[t];}else if(s===key)ts.push(t);}
+  return{key,ts};
+}
+const boardIndex=(b,p)=>(((p/b.W)|0)-1)*b.n+(p%b.W)-1;
+const canonicalMove=(b,p,ts)=>Math.min(...ts.map(t=>turnPoint(b.n,boardIndex(b,p),t)));
+const EARLY=18;
+function learn(games){
+  const m={games:0,turns:0,picked:0,offered:0,chosen:{},seen:{},book:{},ai:{},habit:{near:0,answered:0,low:0,mid:0}};
+  for(const g of games){
+    const b=setupBoard(g.n,g.hc);let used=false;
+    for(const mv of g.moves){
+      const col=b.toPlay,user=col===g.me;
+      if(mv&&!b.isLegal(mv,col))break;
+      if(user&&mv){
+        used=true;m.turns++;
+        for(const p of b.pts){if(!b.isLegal(p,col)||b.isEye(p,col))continue;m.offered++;for(const f of features(b,p,col))m.seen[f]=(m.seen[f]||0)+1;}
+        m.picked++;for(const f of features(b,mv,col))m.chosen[f]=(m.chosen[f]||0)+1;
+        const h=m.habit,ln=b.line(mv);if(ln<=2)h.low++;else if(ln<=4)h.mid++;
+        if(b.last){h.answered++;if(b.dist(mv,b.last)<=4)h.near++;}
+        if(b.moveNo<EARLY){const{key,ts}=positionKey(b,g.me),k=canonicalMove(b,mv,ts),e=m.book[key]||(m.book[key]={});e[k]=(e[k]||0)+1;}
+      }else if(!user&&mv&&g.result&&b.moveNo<EARLY){
+        const{key,ts}=positionKey(b,g.me),k=canonicalMove(b,mv,ts),e=m.ai[key]||(m.ai[key]={}),r=e[k]||(e[k]=[0,0]);r[g.result==='loss'?0:1]++;
+      }
+      b.play(mv,col);
+    }
+    if(used)m.games++;
+  }
+  return m;
+}
+const MIN_TURNS=20;
+/* chance that the player picks each of the moves in cands */
+function predict(m,b,user,cands){
+  const base=m.picked/Math.max(1,m.offered);
+  const score=cands.map(p=>p?features(b,p,user).reduce((s,f)=>s+Math.log(((m.chosen[f]||0)+0.5)/((m.seen[f]||0)*base+0.5)),0):-4);
+  const top=Math.max(...score),ex=score.map(s=>Math.exp(s-top)),sum=ex.reduce((a,v)=>a+v,0);
+  const probs=ex.map(v=>v/sum);
+  if(b.moveNo<EARLY){
+    const{key,ts}=positionKey(b,user),e=m.book[key];
+    if(e){const hit=cands.map(p=>p?(e[canonicalMove(b,p,ts)]||0):0),total=hit.reduce((a,v)=>a+v,0);
+      if(total){const w=total/(total+1);return probs.map((v,i)=>(1-w)*v+w*hit[i]/total);}}
+  }
+  return probs;
+}
+
+/* dead stones: chains the playouts usually hand to the other side */
+function deadSet(b,own){
+  const dead=new Set(),seen=new Set();
+  for(const p of b.pts){const c=b.c[p];if(!c||seen.has(p))continue;const s=b.stones(p);let v=0;for(const q of s){seen.add(q);v+=own[q];}v/=s.length;if(c===1?v<-0.35:v>0.35)s.forEach(q=>dead.add(q));}
+  return dead;
+}
+/* after a pass: every move for col that could gain points, attack a weak group or protect one */
+function punishMoves(b,col,own){
+  const sign=col===1?1:-1,dead=deadSet(b,own),now=b.area(dead),out=[];
+  /* one colour "surrounding" more than half the board has not really secured it yet */
+  const loose=b.pts.filter(p=>b.c[p]===EMPTY&&now.own[p]===col).length>b.pts.length/2;
+  const solid=h=>{const s=b.stones(h);return s.reduce((a,q)=>a+own[q]*(b.c[h]===1?1:-1),0)/s.length;};
+  for(const p of b.pts){
+    if(b.c[p]!==EMPTY||!b.isLegal(p,col)||b.isEye(p,col))continue;
+    let capture=false,defend=false,attack=false;
+    for(const d of b.d4){const q=p+d,v=b.c[q];if(v!==1&&v!==2||dead.has(q))continue;const h=b.head[q];
+      if(v!==col){if(b.inAtari(h))capture=true;else if(solid(h)<0.7&&sign*own[p]<0.7)attack=true;}
+      else if(b.inAtari(h)&&b.after(p,col).libs>1)defend=true;}
+    if(!capture&&b.after(p,col).libs<2)continue;
+    const why=capture?'capture':defend?'defend':attack?'attack':now.own[p]===0?'neutral':now.own[p]===3-col&&Math.abs(own[p])<0.4?'invade':loose&&b.line(p)>=3?'secure':null;
+    if(why)out.push({move:p,why});
+  }
+  return out;
+}
+
+/* who ends up with each point, from playing the position out many times (+1 Black, -1 White).
+   Ignores any passes, so dead stones are still found once a game has ended. */
+function ownership(board,count){
+  const own=new Float64Array(board.c.length),w=board.clone();
+  for(let n=0;n<count;n++){
+    w.copyFrom(board);w.passes=0;w.ko=0;w.last=0;w.toPlay=n%2?BLACK:WHITE;const limit=w.moveNo+w.pts.length*2;
+    while(w.passes<2&&w.moveNo<limit){const col=w.toPlay;w.play(playoutMove(w,col),col);}
+    const r=w.area();for(const p of board.pts)own[p]+=r.own[p]===1?1/count:r.own[p]===2?-1/count:0;
+  }
+  return own;
+}
+
+/* ---- review of one finished game ---- */
+function judge(board,komi,sims){
+  const s=new Search(board,komi,null,null,0,true);s.run(1e9,sims);
+  const k=[...s.root.kids].sort((a,b)=>b.n-a.n)[0];return{move:k.move,win:k.n?k.w/k.n:0.5};
+}
+/* g: {n,hc,me,komi,moves}. Yields progress from 0 to 1, returns the findings. */
+function* reviewGame(g,sims){
+  const b=setupBoard(g.n,g.hc),me=g.me,found=[],total=g.moves.length;let mine=0;
+  for(let i=0;i<total;i++){
+    const m=g.moves[i],col=b.toPlay;
+    if(m&&!b.isLegal(m,col))break;
+    if(col===me){
+      mine++;
+      const before=b.clone(),after=b.clone(),taken=after.play(m,col),tags=[];
+      const atari=(x,c)=>{const seen=new Set(),out=[];for(const p of x.pts)if(x.c[p]===c&&!seen.has(x.head[p])){seen.add(x.head[p]);if(x.inAtari(x.head[p]))out.push(x.head[p]);}return out;};
+      if(m&&!taken&&after.inAtari(after.head[m]))tags.push('selfatari');
+      /* a group you could have saved, left in atari and captured on the very next move */
+      const reply=g.moves[i+1];
+      if(reply&&after.isLegal(reply,3-col)){const next=after.clone();next.play(reply,3-col);
+        if(atari(before,col).some(h=>after.c[h]===col&&next.c[h]===0&&before.stones(h).length&&after.inAtari(after.head[h])))tags.push('ignored');}
+      if(atari(before,3-col).some(h=>before.size[h]>1&&after.c[h]===3-col))tags.push('missed');
+      const best=judge(before,g.komi,sims);let drop=0;
+      if(best.move!==m){
+        const top=before.clone();top.play(best.move,col);
+        drop=(1-judge(top,g.komi,sims).win)-(1-judge(after,g.komi,sims).win);
+      }
+      if(m&&b.moveNo<g.n*2&&b.line(m)===1&&!taken&&![...b.d4,...b.diag].some(d=>b.c[m+d]===1||b.c[m+d]===2))tags.push('edge');
+      if(drop>=0.08){
+        if(!m)tags.push('pass');
+        else if(best.move&&before.last){const near=before.dist(m,before.last)<=4,bestNear=before.dist(best.move,before.last)<=4;
+          if(near&&!bestNear&&before.dist(best.move,m)>6)tags.push('local');else if(!near&&bestNear)tags.push('away');}
+      }
+      found.push({turn:mine,move:m,best:best.move,drop,tags,cells:before.pts.map(p=>before.c[p])});
+    }
+    b.play(m,col);
+    yield (i+1)/total;
+  }
+  const dead=deadSet(b,ownership(b,800));let lost=0;for(const p of dead)if(b.c[p]===me)lost++;
+  const counts={};for(const f of found)for(const t of f.tags)counts[t]=(counts[t]||0)+1;
+  return{mine,counts,dead:lost,captured:b.caps[3-me],
+    worst:found.filter(f=>f.drop>=0.08&&f.best!==f.move).sort((x,y)=>y.drop-x.drop).slice(0,3),
+    solid:found.filter(f=>f.drop<0.04).length};
+}
+
+class Node{
+  constructor(move){this.move=move;this.n=0;this.w=0;this.rn=0;this.rw=0;this.kids=null;}
+}
+
+class Search{
+  constructor(board,komi,banned,model,user,greedy){
+    this.greedy=!!greedy;
+    this.model=model||null;this.user=user;
+    this.root=new Node(PASS);this.base=board.clone();this.komi=komi;this.banned=banned||new Set();
+    this.work=board.clone();this.own=new Float64Array(board.c.length);this.sims=0;
+    this.amaf=new Int8Array(board.c.length);
+    this.expand(this.root,this.base,true);
+  }
+  expand(node,b,isRoot){
+    const col=b.toPlay,kids=[];const tac=tactics(b,col);
+    const early=b.moveNo<b.n*1.5;
+    for(const p of b.pts){
+      if(b.c[p]!==EMPTY||!b.isLegal(p,col)||b.isEye(p,col))continue;
+      if(isRoot&&this.banned.has(p))continue;
+      const k=new Node(p);let v=10,w=5;
+      const add=(vv,ww)=>{v+=vv;w+=ww;};
+      const a=b.after(p,col);
+      if(a.libs<2)add(a.size>1?30:15,0);
+      for(const m of tac)if(m[0]===p)add(15+3*m[1],15+3*m[1]);
+      let atari=0,near=false;
+      for(const d of b.d4){const q=p+d;if(b.c[q]===3-col){const h=b.head[q];if(b.inAtari(h))add(12+2*b.size[h],12+2*b.size[h]);else if(b.libs[h]&&b.liberties(h).length===2)atari=1;}}
+      if(atari&&a.libs>1)add(6,5);
+      if(b.last){const d=b.dist(p,b.last);if(d<=3){add(8,6);if(d<=3&&shape(b,p,col))add(12,10);}}
+      for(let dy=-2;dy<=2&&!near;dy++)for(let dx=-2;dx<=2;dx++){if(Math.abs(dx)+Math.abs(dy)>3)continue;const q=p+dy*b.W+dx;if(q>=0&&q<b.c.length&&(b.c[q]===1||b.c[q]===2)){near=true;break;}}
+      const ln=b.line(p);
+      if(!near){ if(ln<=2)add(ln===1?30:15,ln===1?0:2); else if(ln<=4&&early)add(20,ln===3?18:15); else if(early)add(6,2); }
+      /* after a pass, look hard at taking stones that are already in atari */
+      if(this.greedy&&isRoot&&b.d4.some(d=>b.c[p+d]===3-col&&b.inAtari(b.head[p+d]))){v+=40;w+=40;k.bias=0.2;}
+      k.rn=v;k.rw=w;kids.push(k);
+    }
+    if(!kids.length||((b.moveNo>b.pts.length*0.6||b.passes)&&!(isRoot&&this.greedy))){const k=new Node(PASS);k.rn=10;k.rw=b.passes?5:1;kids.push(k);}
+    const m=this.model;
+    if(m&&col===this.user&&m.turns>=MIN_TURNS){const probs=predict(m,b,col,kids.map(k=>k.move));kids.forEach((k,i)=>k.bias=0.6*probs[i]);}
+    /* against the player: prefer openings that have beaten them, avoid ones that lost */
+    else if(m&&col!==this.user&&b.moveNo<EARLY){const{key,ts}=positionKey(b,this.user),rec=m.ai[key];
+      if(rec)for(const k of kids){const r=k.move&&rec[canonicalMove(b,k.move,ts)];if(r)k.bias=0.08*(r[0]-r[1])/(r[0]+r[1]+2);}}
+    node.kids=kids;
+  }
+  select(node){
+    let best=null,bv=-1;
+    for(const k of node.kids){
+      let v;
+      if(k.n===0)v=k.rw/k.rn+0.02*Math.random();
+      else{const beta=k.rn/(k.rn+k.n+k.n*k.rn/1500);v=(1-beta)*k.w/k.n+beta*k.rw/k.rn+0.03*Math.sqrt(Math.log(node.n+1)/(k.n+1));}
+      if(k.bias)v+=k.bias/(1+k.n/200);
+      if(v>bv){bv=v;best=k;}
+    }
+    return best;
+  }
+  simulate(){
+    const b=this.work.copyFrom(this.base),path=[this.root],seq=[];
+    let node=this.root;
+    while(true){
+      if(!node.kids){if(node.n<8||b.passes>=2)break;this.expand(node,b,false);}
+      const k=this.select(node);seq.push([k.move,b.toPlay]);b.play(k.move,b.toPlay);path.push(k);node=k;
+      if(b.passes>=2)break;
+    }
+    const limit=b.moveNo+b.pts.length*2;
+    while(b.passes<2&&b.moveNo<limit){const col=b.toPlay,m=playoutMove(b,col);seq.push([m,col]);b.play(m,col);}
+    const r=b.area(),margin=r.b-r.w-this.komi;
+    /* Black's reward: winning, and after a pass also how many points it wins by */
+    const vb=this.greedy?0.4*(margin>0)+0.6/(1+Math.exp(-margin/6)):(margin>0?1:0);
+    for(const p of b.pts)this.own[p]+=r.own[p]===1?1:r.own[p]===2?-1:0;
+    this.sims++;
+    const first=this.amaf;first.fill(0);
+    let i=seq.length-1;
+    for(let depth=path.length-1;depth>=0;depth--){
+      for(;i>=depth;i--)if(seq[i][0])first[seq[i][0]]=seq[i][1];
+      const nd=path[depth];nd.n++;
+      const toPlay=(depth%2===0)?this.base.toPlay:3-this.base.toPlay;
+      if(depth>0)nd.w+=toPlay===BLACK?1-vb:vb;
+      if(nd.kids){const win=toPlay===BLACK?vb:1-vb;for(const k of nd.kids)if(first[k.move]===toPlay){k.rn++;k.rw+=win;}}
+    }
+  }
+  run(ms,maxSims){const end=Date.now()+ms;while(this.sims<maxSims){this.simulate();if((this.sims&15)===0&&Date.now()>end)break;}}
+  result(){
+    const kids=[...this.root.kids].sort((a,b)=>b.n-a.n);
+    const moves=kids.filter(k=>k.n>0).slice(0,12).map(k=>({move:k.move,n:k.n,win:k.w/k.n}));
+    const own=Array.from(this.own,v=>this.sims?v/this.sims:0);
+    return{moves,own,sims:this.sims};
+  }
+}
+if(typeof module!=='undefined')module.exports={reviewGame,ownership,playoutMove,Board,Search,punishMoves,deadSet,learn,predict,setupBoard,tactics,shape,PASS,BLACK,WHITE};
+</script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const LEVELS=[{ms:1500,sims:250,sloppy:true},{ms:2500,sims:2500},{ms:6000,sims:20000},{ms:12000,sims:80000}];
+const FOCUS=[
+ ['Free play','Play your own way. The coach still watches your moves.',null],
+ ['Corners, then sides','Corners need the fewest stones to hold ground, then sides, then the center. Spend your first moves near the corners.',(b,p,n)=>n<=4?(cornerDist(b,p)<=(b.n>9?4:3)&&b.line(p)>=3):null],
+ ['Third and fourth line','In the opening, the third line secures territory and the fourth builds influence toward the center. Lines one and two are usually too small early on.',(b,p,n)=>n<=8?(b.line(p)===3||b.line(p)===4):null],
+ ['Stay connected','Connected stones share liberties and are hard to kill. Keep your stones linked, and cut the opponent where you can.',(b,p,n,me)=>n>1?[...b.d4,...b.diag].some(d=>b.c[p+d]===me):null],
+ ['Fight: press and cut','Play next to enemy stones to take their liberties. Check your own liberties before every attack.',(b,p,n,me)=>n>1?b.d4.some(d=>b.c[p+d]===3-me):null],
+ ['Big open points','Before answering every local move, ask whether there is a bigger empty area elsewhere. This is called tenuki.',(b,p,n)=>n>2&&n<=15?(b.last?b.dist(p,b.last)>5:null):null]
+];
+const cornerDist=(b,p)=>{const x=p%b.W,y=(p/b.W)|0;return Math.max(Math.min(x,b.n+1-x),Math.min(y,b.n+1-y));};
+
+let G,worker,job=0,cursor=null,showTerr=false;
+const src=$('engine').textContent+`
+let timer=0;onmessage=e=>{clearTimeout(timer);const d=e.data;if(d.stop)return;
+ if(d.review){const it=reviewGame(d.review,d.sims);let r;while(!(r=it.next()).done)postMessage({progress:r.value});postMessage({result:r.value});return;}
+ const b=new Board(d.n);Object.assign(b,{ko:d.ko,last:d.last,toPlay:d.toPlay,moveNo:d.moveNo,passes:d.passes});
+ for(const k of['c','head','next','libs','sum','sq','size'])b[k].set(d[k]);
+ const s=new Search(b,d.komi,new Set(d.banned),d.model,d.user,d.greedy),t0=Date.now();
+ const step=()=>{s.run(150,Math.min(d.maxSims,s.sims+400));const done=s.sims>=d.maxSims||Date.now()-t0>=d.ms;
+  postMessage({id:d.id,done,res:s.result()});if(!done)timer=setTimeout(step,0);};step();};`;
+function makeWorker(){try{worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));}catch(e){worker=null;}}
+let handler=null;
+function search(board,ms,maxSims,cb,opp,only){
+  const id=++job,banned=board.pts.filter(p=>repeats(board,p,board.toPlay)||(only&&!only.has(p)));
+  handler=(res,done)=>cb(res,done);
+  if(worker){
+    worker.onmessage=e=>{if(e.data.id===job)handler(e.data.res,e.data.done);};
+    worker.postMessage({id,ms,maxSims,banned,greedy:!!only,model:opp?model:null,user:G.me,komi:G.komi,n:board.n,ko:board.ko,last:board.last,toPlay:board.toPlay,moveNo:board.moveNo,passes:board.passes,c:board.c,head:board.head,next:board.next,libs:board.libs,sum:board.sum,sq:board.sq,size:board.size});
+  }else setTimeout(()=>{if(id!==job)return;const s=new Search(board,G.komi,new Set(banned),opp?model:null,G.me,!!only);s.run(Math.min(ms,2000),maxSims);cb(s.result(),true);},60);
+}
+function stop(){job++;worker&&worker.postMessage({stop:true});}
+/* positional superko */
+function repeats(b,p,col){if(!G||b.c[p]!==0||!b.isLegal(p,col))return false;const t=b.clone();if(!t.play(p,col))return false;return G.seen.has(t.c.join(''));}
+
+const coord=(b,p)=>'ABCDEFGHJKLMN'[p%b.W-1]+(b.n+1-((p/b.W)|0));
+function describe(b,p,col){
+  if(!p)return'pass, since little is left to gain';
+  const why=[],t=b.clone(),taken=t.play(p,col);
+  if(taken)why.push('captures '+taken+' stone'+(taken>1?'s':''));
+  if(b.d4.some(d=>b.c[p+d]===col&&b.inAtari(b.head[p+d]))&&t.liberties(p).length>1)why.push('rescues your stones in atari');
+  if(b.d4.some(d=>t.c[p+d]===3-col&&t.inAtari(t.head[p+d])))why.push('puts enemy stones in atari');
+  const own=new Set(),foe=new Set();for(const d of b.d4){const v=b.c[p+d];if(v===col)own.add(b.head[p+d]);if(v===3-col)foe.add(b.head[p+d]);}
+  if(own.size>1)why.push('connects your groups');
+  if(foe.size>1)why.push('separates enemy groups');
+  if(!why.length){const near=[...b.d4,...b.diag].some(d=>b.c[p+d]===1||b.c[p+d]===2),ln=b.line(p);
+    if(near&&shape(b,p,col))why.push('is a strong local shape');
+    else if(!near&&cornerDist(b,p)<=4&&ln>=3)why.push('claims a corner');
+    else if(!near&&ln>=3&&ln<=4)why.push('stakes out a side');
+    else if(near)why.push('contests the local fight');else why.push('builds toward the center');}
+  return why.join(' and ');
+}
+
+function newGame(){
+  disarm();cancelReview();reviewPanel();stop();const n=+$('size').value,hc=+$('hc').value,pick=+$('color').value,b=setupBoard(n,hc);
+  /* handicap stones are the player's head start, so a random draw with handicap gives Black */
+  const me=pick||(hc||Math.random()<0.5?1:2);
+  G={asks:3,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:Date.now(),log:[],result:null,guess:0,guessed:0,n,me,hc,b,komi:hc?0.5:7.5,level:+$('level').value,hist:[],seen:new Set([b.c.join('')]),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
+  cursor=null;$('coach').innerHTML='<p>Tap an intersection to play. Ask for a <b>Hint</b> any time. I will comment when a move costs you.</p>';
+  if(!pick)say(`<p><b>You play ${me===1?'Black':'White'}.</b> ${hc?'Handicap stones go to you, so Random gives you Black.':me===1?'You move first.':'The opponent moves first.'}</p>`,true);
+  $('drill').textContent='';relearn();next();
+}
+function snapshot(){return{h:G.hist.length,log:G.log.length,guess:G.guess,guessed:G.guessed,b:G.b.clone(),seen:new Set(G.seen),graph:G.graph.slice(),mine:G.mine,hits:G.hits,tries:G.tries};}
+function restore(s){G.preDone=false;G.log.length=s.log;G.result=null;Object.assign(G,{guess:s.guess,guessed:s.guessed,b:s.b.clone(),seen:new Set(s.seen),graph:s.graph.slice(),mine:s.mine,hits:s.hits,tries:s.tries,over:null,hint:null,pre:null,own:null});}
+
+function next(){
+  if(G.ended){draw();return;}
+  if(G.b.passes>=2&&!G.branch){finish();return;}
+  const b=G.b,myTurn=G.branch||b.toPlay===G.me;draw();
+  if(myTurn){
+    status(G.branch?'Variation: you play both sides. Next: '+(b.toPlay===1?'Black':'White'):b.passes?'Opponent passed. Pass too to end the game.':'Your turn');
+    search(b,8000,30000,(res,done)=>{G.pre=res;G.preDone=done;G.own=res.own;if(G.hint==='wait'&&(res.sims>=1200||done))showHint();if(G.hint==='advice'&&(res.sims>=1200||done))showAdvice();if(showTerr)draw();});
+  }else{
+    if(b.passes){answerPass();return;}
+    status('Opponent is thinking…');const L=LEVELS[G.level];
+    search(b,L.ms,L.sims,(res,done)=>{if(done)aiMove(res);},useGames);
+  }
+}
+/* you passed: scan the whole board before deciding whether to pass back */
+function answerPass(){
+  const b=G.b,col=b.toPlay,L=LEVELS[G.level],ms=Math.max(L.ms,3000),sims=Math.max(L.sims,4000);
+  G.judge=null;status('You passed. Opponent is looking for openings…');
+  const fresh=b.clone();fresh.passes=0;fresh.ko=0;
+  search(fresh,ms,sims,(scan,done)=>{
+    if(!done)return;
+    const found=punishMoves(fresh,col,scan.own).filter(f=>!repeats(fresh,f.move,col));
+    if(!found.length){place(0,col);say('<p>You passed. The opponent found nothing left to gain or attack, so it passed too.</p>');next();return;}
+    search(fresh,ms,sims,(res,ok)=>{
+      if(!ok)return;
+      const best=res.moves.find(x=>x.move)||{move:found[0].move},f=found.find(x=>x.move===best.move)||found[0];
+      const text={capture:'captures your stones',defend:'protects its own stones',attack:'attacks a weak group of yours',neutral:'takes open ground that neither side had secured',invade:'invades an area you have not secured',secure:'builds up its hold on a wide open area'}[f.why];
+      place(f.move,col);
+      say(`<p><b>You passed, so the opponent played ${coord(G.b,f.move)}.</b> It ${text}. Look for a reply before you pass again.</p>`);next();
+    },true,new Set(found.map(f=>f.move)));
+  });
+}
+function aiMove(res){
+  const b=G.b,col=b.toPlay;let m=res.moves.length?res.moves[0].move:0;
+  if(LEVELS[G.level].sloppy&&Math.random()<0.45){const pool=res.moves.slice(1,6).filter(x=>x.move);if(pool.length&&!b.d4.some(d=>b.last&&b.c[b.last+d]===col&&b.inAtari(b.head[b.last+d])))m=pool[Math.random()*pool.length|0].move;}
+  /* judge the player's last move from the opponent's search */
+  const j=G.judge;G.judge=null;
+  if(j&&res.moves.length){
+    const now=1-res.moves[0].win;G.graph.push(now);
+    const drop=j.before-now;
+    if(drop>0.12&&j.best!==j.played){
+      const big=drop>0.22;
+      say(`<p class="warn"><b>${big?'Costly move':'Questionable move'}: ${coord(j.snap.b,j.played)}</b></p><p>Winning chance went from about ${pct(j.before)} to ${pct(now)}. I preferred <b>${j.best?coord(j.snap.b,j.best):'passing'}</b>, which ${describe(j.snap.b,j.best,G.me)}.</p>`);
+      if(!G.worst||drop>G.worst.drop)G.worst={drop,snap:j.snap,move:j.played};
+    }else say(`<p>${j.best===j.played?'You found the move I would have played.':'Reasonable move.'} Winning chance is about ${pct(now)}.</p>`);
+  }
+  place(m,col);
+  const atari=b.pts.filter(p=>G.b.c[p]===G.me&&G.b.inAtari(G.b.head[p]));
+  if(atari.length)say('<p class="warn">Atari: your stones at '+atari.slice(0,4).map(p=>coord(G.b,p)).join(', ')+' have one liberty left. Save them or decide to let them go.</p>',true);
+  if(!m)say('<p>The opponent passed.</p>',true);
+  next();
+}
+const pct=v=>Math.round(v*100)+'%';
+function say(h,add){if(add)$('coach').innerHTML+=h;else $('coach').innerHTML=h;}
+function status(t){$('status').textContent=t;}
+function place(p,col){G.preDone=false;if(!G.branch){if(reviewKey){cancelReview();reviewPanel();}G.log.push(p);G.result=null;}G.b.play(p,col);G.seen.add(G.b.c.join(''));G.hint=null;G.pre=null;if(!G.branch)saveGame();}
+
+function human(p){
+  if(G.ended)return;
+  if(G.over){if(p&&G.b.c[p]){const s=G.b.stones(p),dead=G.over.dead,was=dead.has(p);s.forEach(q=>was?dead.delete(q):dead.add(q));showScore();}return;}
+  const b=G.b,col=b.toPlay;
+  if(!G.branch&&col!==G.me)return;
+  if(p&&(!b.isLegal(p,col)||repeats(b,p,col))){status(b.c[p]?'That point is taken.':p===b.ko||repeats(b,p,col)?'Ko: play somewhere else first.':'Suicide is not allowed: that stone would have no liberties.');return;}
+  stop();
+  if(!G.branch){
+    const snap=snapshot();G.hist.push(snap);
+    const pre=G.pre;
+    G.judge=(p&&pre&&pre.sims>=1000&&pre.moves.length)?{before:pre.moves[0].win,best:pre.moves[0].move,played:p,snap}:null;
+    if(p){G.mine++;drill(b,p,col);
+      if(useGames&&model&&model.turns>=MIN_TURNS){const c=b.pts.filter(q=>b.isLegal(q,col)&&!b.isEye(q,col)),pr=predict(model,b,col,c);
+        const top=c.map((q,i)=>[pr[i],q]).sort((x,y)=>y[0]-x[0]).slice(0,3);G.guess++;if(top.some(t=>t[1]===p))G.guessed++;}}
+  }else G.hist.push(snapshot());
+  place(p,col);next();
+}
+function drill(b,p,col){
+  const f=FOCUS[+$('focus').value];if(!f[2])return;
+  const ok=f[2](b,p,G.mine,col);if(ok===null)return;
+  G.tries++;if(ok)G.hits++;
+  $('drill').textContent=(ok?'✓ That fits the goal. ':'✗ That move drifted from the goal. ')+`${G.hits} of ${G.tries} so far.`;
+}
+function showHint(){
+  const b=G.b,res=G.pre,top=res.moves.slice(0,3).filter((m,i)=>!i||m.n>res.moves[0].n*0.15);
+  G.hint=top;draw();
+  say('<p><b>Ideas to compare</b></p><ol>'+top.map(m=>`<li><b>${m.move?coord(b,m.move):'Pass'}</b> ${describe(b,m.move,b.toPlay)} (about ${pct(m.win)})</li>`).join('')+'</ol><p class="mute">Try to explain to yourself why each could work before choosing.</p>');
+}
+function finish(){
+  stop();status('Counting…');G.over={dead:new Set()};draw();
+  const id=job,b=G.b;
+  setTimeout(()=>{if(id!==job)return;G.over.dead=deadSet(b,ownership(b,1500));showScore();},40);
+}
+function showScore(){
+  const r=G.b.area(G.over.dead),diff=r.b-r.w-G.komi,win=(diff>0?1:2)===G.me;
+  G.over.own=r.own;draw();
+  /* a result only counts once the game is really over */
+  if(G.b.passes>=2||G.b.moveNo>G.n*G.n*0.5){G.result=win?'win':'loss';saveGame();startReview();}
+  status(`${win?'You win':'Opponent wins'} by ${Math.abs(diff)} points`);
+  say(`<p><b>Black ${r.b}</b> vs <b>White ${r.w} + ${G.komi}</b></p><p>Crossed stones are counted as dead. If I judged a group wrong, tap it to switch. Press Hide score to keep playing.</p>`);
+}
+function graph(){
+  const d=G.graph,s=$('graph');
+  const pts=d.map((v,i)=>`${d.length>1?i/(d.length-1)*300:150},${67-v*64}`).join(' ');
+  s.innerHTML=`<line x1="0" y1="35" x2="300" y2="35" stroke="var(--line)" stroke-dasharray="4"/>`+(d.length>1?`<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>`:'');
+  $('graphnote').textContent=d.length?`Latest estimate ${pct(d[d.length-1])}. The dashed line is even.`:'Appears after your first couple of moves. It is an estimate.';
+  $('retry').hidden=!G.worst||!!G.branch;
+}
+
+/* ---- saved games ---- */
+const KEY='sensei-games',KEEP=60,games=new Map();
+let model=null,useGames=true,cloud=null,saveTimer=0,writing=Promise.resolve(),cloudState='loading';
+try{for(const g of JSON.parse(localStorage.getItem(KEY)||'[]'))games.set(g.id,g);useGames=localStorage.getItem('sensei-learn')!=='off';}catch(e){}
+const recent=()=>[...games.values()].sort((a,b)=>b.ts-a.ts).slice(0,KEEP);
+function keepLocal(){try{localStorage.setItem(KEY,JSON.stringify(recent()));}catch(e){}}
+function relearn(){model=learn(recent().filter(g=>g.id!==(G&&G.id)));memoryPanel();}
+function saveGame(resigned){
+  if(G.mine<4&&!resigned)return;
+  const rec={id:G.id,ts:G.ts,n:G.n,hc:G.hc,me:G.me,moves:G.log.slice(),result:G.result};
+  games.set(rec.id,rec);keepLocal();
+  clearTimeout(saveTimer);saveTimer=setTimeout(()=>upload(rec),1500);
+}
+function upload(rec){
+  writing=writing.then(async()=>{const col=await storeReady;if(!col||!games.has(rec.id))return;await col.doc(rec.id).set(rec);cloudState='on';})
+    .catch(()=>{cloudState='off';}).then(memoryPanel);
+}
+const storeReady=(async()=>{
+  try{
+    if(!window.claude?.use)return null;
+    const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    const uid=db&&user&&await user.id();
+    return uid?db.collection('data/users/'+uid):null;
+  }catch(e){return null;}
+})();
+storeReady.then(async col=>{
+  if(!col){cloudState='off';memoryPanel();return;}
+  try{const snap=await col.orderBy('ts','desc').limit(KEEP).get();
+    for(const d of snap.docs){const g=d.data();if(g.id!==G.id)games.set(g.id,{...g,moves:[...g.moves]});}
+    cloudState='on';keepLocal();relearn();
+  }catch(e){cloudState='off';memoryPanel();}
+});
+async function forget(){
+  clearTimeout(saveTimer);games.clear();try{localStorage.removeItem(KEY);}catch(e){}
+  G.id+='x';G.guess=G.guessed=0;relearn();
+  try{await writing;const col=await storeReady;if(!col)return;
+    for(;;){const snap=await col.limit(100).get();if(!snap.docs.length)break;for(const d of snap.docs)await col.doc(d.id).delete();}
+  }catch(e){$('habits').textContent='Some saved games could not be deleted from your account. Try Forget again.';}
+}
+function memoryPanel(){
+  if(!G||!model)return;
+  const m=model,n=games.size,h=m.habit,part=(a,b)=>Math.round(100*a/Math.max(1,b))+'%';
+  let t=`${n} game${n===1?'':'s'} saved${cloudState==='on'?' to your account':cloudState==='off'?' in this browser only':''}. `;
+  if(!useGames)t+='The opponent is not using them.';
+  else if(m.turns<MIN_TURNS)t+=`It needs about ${MIN_TURNS-m.turns} more of your moves from earlier games before it starts guessing.`;
+  else t+=`It has studied ${m.turns} of your moves. ${part(h.near,h.answered)} were close to the previous stone, ${part(h.mid,m.turns)} on the third or fourth line, ${part(h.low,m.turns)} on the outer two lines.`;
+  $('habits').textContent=t;
+  const done=[...games.values()].filter(g=>g.result),w=done.filter(g=>g.result==='win').length;
+  $('record').textContent=done.length?`Record in saved games: ${w} won, ${done.length-w} lost.`:'';
+  $('guesses').textContent=useGames&&G.guess?`This game, your move was in its top 3 guesses ${G.guessed} of ${G.guess} times.`:'';
+  $('learn').textContent='Learn from my games: '+(useGames?'on':'off');$('learn').setAttribute('aria-pressed',useGames);
+}
+$('learn').onclick=()=>{useGames=!useGames;try{localStorage.setItem('sensei-learn',useGames?'on':'off');}catch(e){}memoryPanel();};
+let armed=0;
+$('forget').onclick=()=>{const b=$('forget');
+  if(!armed){b.textContent='Press again to delete all';armed=setTimeout(()=>{armed=0;b.textContent='Forget my games';},4000);return;}
+  clearTimeout(armed);armed=0;b.textContent='Forget my games';forget();};
+
+/* ---- optional review of the game just played ---- */
+const ADVICE={
+ selfatari:['putting your own stones in atari','Before you play, count the liberties the stone or group will have afterwards. If it is one, look again.'],
+ ignored:['leaving a group in atari and losing it','After every opponent move, check your groups for a red ring before looking anywhere else.'],
+ missed:['passing up a chance to capture two or more stones','Count your opponent\'s liberties too. A group with one left is often the biggest move on the board.'],
+ edge:['playing on the first line too early','Early on, stay on the third and fourth lines, where stones make more territory.'],
+ local:['answering locally when a bigger point was elsewhere','Ask whether the last move really needs a reply. If not, take the big open area.'],
+ away:['leaving an urgent local fight','Settle weak groups next to the last move before playing far away.'],
+ pass:['passing while there was still something to gain','Before passing, look for neutral points, weak groups and invasions.']
+};
+let reviewOn=false,reviewKey='',reviewer=null,reviewRun=0;
+try{reviewOn=localStorage.getItem('sensei-review')==='on';}catch(e){}
+function mini(n,f){
+  const at=i=>[(i%n)*20+12,((i/n)|0)*20+12],W=n+2,idx=p=>(((p/W)|0)-1)*n+(p%W)-1,end=(n-1)*20+12;
+  let s='';for(let i=0;i<n;i++){const a=i*20+12;s+=`<path d="M12 ${a}H${end}M${a} 12V${end}" stroke="var(--ink)" stroke-width=".7"/>`;}
+  f.cells.forEach((c,i)=>{if(c===1||c===2){const[x,y]=at(i);s+=`<circle cx="${x}" cy="${y}" r="9" fill="${c===1?'#111':'#f4f2ea'}"/>`;}});
+  if(f.move){const[x,y]=at(idx(f.move));s+=`<path d="M${x-6} ${y-6}l12 12M${x+6} ${y-6}l-12 12" stroke="#c0271a" stroke-width="3"/>`;}
+  if(f.best){const[x,y]=at(idx(f.best));s+=`<circle cx="${x}" cy="${y}" r="8" fill="none" stroke="#0d5c46" stroke-width="3.5"/>`;}
+  return`<svg viewBox="0 0 ${end+12} ${end+12}" role="img" aria-label="Position with your move and the suggested move">${s}</svg>`;
+}
+function showReview(r,n){
+  const name=p=>p?coord({n,W:n+2},p):'pass';
+  const themes=Object.entries(r.counts).sort((a,b)=>b[1]-a[1]);
+  let h=`<p>This game only: ${r.mine} of your moves checked, ${r.solid} of them close to the best I found.</p>`;
+  h+='<p><b>Where it went wrong</b></p>';
+  if(!themes.length&&!r.worst.length&&!r.dead)h+='<p>I found no clear mistake in this game.</p>';
+  if(themes.length||r.dead){h+='<ol>';
+    if(r.dead)h+=`<li>${r.dead} of your stones ended the game dead. Give each group room for two eyes, or connect it to one that has them.</li>`;
+    h+=themes.slice(0,3).map(([t,c])=>`<li>${ADVICE[t][0][0].toUpperCase()+ADVICE[t][0].slice(1)} (${c} time${c>1?'s':''}). ${ADVICE[t][1]}</li>`).join('')+'</ol>';}
+  if(r.worst.length)h+='<p><b>Costliest moves</b> (red cross: yours, green ring: better)</p>'+r.worst.map(f=>`<p>Your move ${f.turn}: you chose <b>${name(f.move)}</b>, I prefer <b>${name(f.best)}</b>.</p>${mini(n,f)}`).join('');
+  const focus=r.dead>3?'making two eyes before attacking':themes.length?'avoiding '+ADVICE[themes[0][0]][0]:r.worst.length?'comparing two or three candidate moves before each turn':'trying a harder opponent';
+  h+=`<p><b>Next game, work on:</b> ${focus}.</p><p class="mute">These are estimates from quick simulations.</p>`;
+  $('report').innerHTML=h;
+}
+function cancelReview(){reviewRun++;reviewer&&reviewer.terminate();reviewer=null;reviewKey='';}
+function startReview(){
+  if(!reviewOn||!G.result)return;
+  const key=G.id+':'+G.log.join();if(key===reviewKey)return;
+  cancelReview();reviewKey=key;const run=reviewRun;
+  const game={n:G.n,hc:G.hc,me:G.me,komi:G.komi,moves:G.log.slice()},sims=1200;
+  if(!game.moves.some((m,i)=>(i%2===0)===(game.me===(game.hc?2:1)))){$('report').innerHTML='<p>You made no moves, so there is nothing to review.</p>';return;}
+  $('report').innerHTML='<p>Reviewing this game. It can take a few minutes on a long one.</p><progress max="1" value="0"></progress>';
+  const progress=v=>{const bar=$('report').querySelector('progress');if(bar)bar.value=v;};
+  const inPage=()=>{const it=reviewGame(game,250);const step=()=>{if(run!==reviewRun)return;const r=it.next();if(r.done)showReview(r.value,game.n);else{progress(r.value);setTimeout(step,20);}};step();};
+  try{reviewer=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));}catch(e){inPage();return;}
+  reviewer.onmessage=e=>{if(run!==reviewRun)return;if(e.data.result){showReview(e.data.result,game.n);reviewer.terminate();reviewer=null;}else progress(e.data.progress);};
+  reviewer.onerror=()=>{if(run===reviewRun)inPage();};
+  reviewer.postMessage({review:game,sims});
+}
+function reviewPanel(){
+  $('review').textContent='Game review: '+(reviewOn?'on':'off');$('review').setAttribute('aria-pressed',reviewOn);
+  if(!reviewKey)$('report').innerHTML=`<p class="mute">${reviewOn?'When this game ends, I will sum up where it went wrong.':'Turn on for a summary of your mistakes after a game ends.'}</p>`;
+}
+$('review').onclick=()=>{reviewOn=!reviewOn;try{localStorage.setItem('sensei-review',reviewOn?'on':'off');}catch(e){}
+  if(!reviewOn)cancelReview();reviewPanel();startReview();};
+
+/* ---- advice on request, three per game ---- */
+function showAdvice(){
+  const b=G.b,me=b.toPlay,foe=3-me,res=G.pre,own=res.own,sign=me===1?1:-1;
+  const top=res.moves.slice(0,3).filter((m,i)=>!i||m.n>res.moves[0].n*0.1);
+  G.asks--;G.hint=top;
+  /* groups that are in atari or that the playouts often lose */
+  const urgent=[],seen=new Set();let myWeak=null,foeWeak=null;
+  for(const p of b.pts){const c=b.c[p];if(!c||seen.has(b.head[p]))continue;seen.add(b.head[p]);
+    const s=b.stones(p),safe=s.reduce((a,q)=>a+own[q]*(c===1?1:-1),0)/s.length,g={p,size:s.length,safe};
+    if(b.inAtari(b.head[p]))urgent.push(c===me?`Your group at ${coord(b,p)} is in atari. Save it only if it is worth more than a big move elsewhere.`:`You can capture ${s.length} stone${s.length>1?'s':''} at ${coord(b,p)}.`);
+    else if(safe<0.3&&safe>-0.6){if(c===me){if(!myWeak||g.size>myWeak.size)myWeak=g;}else if(!foeWeak||g.size>foeWeak.size)foeWeak=g;}
+  }
+  /* score outlook and the largest unsettled area */
+  let lead=me===1?-G.komi:G.komi,open=0;const areas={},mid=(b.n+1)/2;
+  for(const p of b.pts){lead+=sign*own[p];
+    if(!b.c[p]&&Math.abs(own[p])<0.4){open++;const x=p%b.W,y=(p/b.W)|0;
+      const name=Math.abs(x-mid)<=1&&Math.abs(y-mid)<=1?'center':(y<mid?'upper':'lower')+' '+(x<mid?'left':'right');areas[name]=(areas[name]||0)+1;}}
+  const area=Object.entries(areas).sort((a,c)=>c[1]-a[1])[0];
+  const stones=b.pts.filter(p=>b.c[p]).length,opening=stones<b.pts.length*0.18,ending=!opening&&open<b.pts.length*0.22;
+  const plan=[];
+  if(myWeak)plan.push(`Strengthen your group near <b>${coord(b,myWeak.p)}</b>: connect it to friends or make room for two eyes.`);
+  if(foeWeak)plan.push(`The opponent's group near <b>${coord(b,foeWeak.p)}</b> looks weak. Attack from outside and gain territory while it runs.`);
+  if(opening)plan.push('It is still the opening. Take corners first, then sides, mostly on the third and fourth lines.');
+  else if(ending)plan.push('The board is mostly settled. Close gaps in your borders, fill neutral points and check for stones in atari before you pass.');
+  else plan.push('It is the middle game. Keep your own stones connected and cut the opponent apart where you safely can.');
+  if(area&&!ending)plan.push(`The most open area is the <b>${area[0]}</b>. A move there may be worth more than a small local fight.`);
+  if(lead>6)plan.push('You seem to be ahead, so play solidly and avoid risky fights.');
+  else if(lead<-6)plan.push('You seem to be behind, so look for an invasion or an attack on a weak group.');
+  const outlook=Math.abs(lead)<3?'The game looks close.':`You look ${lead>0?'ahead':'behind'} by roughly ${Math.round(Math.abs(lead))} points.`;
+  say(`<p><b>Coach's advice.</b> ${outlook}</p>`+urgent.slice(0,3).map(t=>`<p class="warn">${t}</p>`).join('')
+    +'<p><b>Moves to consider</b></p><ol>'+top.map(m=>`<li><b>${m.move?coord(b,m.move):'Pass'}</b> ${describe(b,m.move,me)}</li>`).join('')+'</ol>'
+    +'<p><b>Strategy</b></p><ul>'+plan.slice(0,3).map(t=>`<li>${t}</li>`).join('')+'</ul>');
+  draw();
+}
+$('ask').onclick=()=>{
+  if(G.ended||G.over||G.asks<1||G.hint==='advice'||(!G.branch&&G.b.toPlay!==G.me))return;
+  if(G.pre&&(G.pre.sims>=1200||G.preDone))showAdvice();else{G.hint='advice';say('<p>Scanning the board…</p>');}
+};
+function askButton(){
+  $('ask').textContent=G.asks>0?`Ask for advice (${G.asks} left)`:'No advice left this game';
+  $('ask').disabled=G.asks<1||!!G.ended||!!G.over||(!G.branch&&G.b.toPlay!==G.me);
+}
+
+const cv=$('board'),cx=cv.getContext('2d');
+function geom(){const s=cv.clientWidth,pad=s/(G.n+1)*0.95,gap=(s-2*pad)/(G.n-1);return{s,pad,gap,xy:p=>[pad+(p%G.b.W-1)*gap,pad+(((p/G.b.W)|0)-1)*gap]};}
+function draw(){
+  const b=G.b,{s,pad,gap,xy}=geom(),r=window.devicePixelRatio||1;cv.width=cv.height=s*r;cx.setTransform(r,0,0,r,0,0);
+  const ink=getComputedStyle(document.documentElement).getPropertyValue('--ink');
+  cx.strokeStyle=ink;cx.lineWidth=1;cx.fillStyle=ink;cx.font=`600 ${Math.max(9,gap*0.24)}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
+  for(let i=0;i<b.n;i++){const a=pad+i*gap;cx.beginPath();cx.moveTo(pad,a);cx.lineTo(s-pad,a);cx.moveTo(a,pad);cx.lineTo(a,s-pad);cx.stroke();
+    cx.fillText('ABCDEFGHJKLMN'[i],a,s-pad*0.3);cx.fillText(b.n-i,pad*0.3,a);}
+  const stars=b.n===9?[3,7]:[4,10],mid=(b.n+1)/2;
+  const dot=(x,y,rad,fill)=>{cx.beginPath();cx.arc(x,y,rad,0,7);cx.fillStyle=fill;cx.fill();};
+  for(const[x,y]of[[stars[0],stars[0]],[stars[0],stars[1]],[stars[1],stars[0]],[stars[1],stars[1]],[mid,mid]])dot(...xy(y*b.W+x),gap*0.08,ink);
+  for(const p of b.pts){
+    const[x,y]=xy(p),c=b.c[p];
+    if(c){const g=cx.createRadialGradient(x-gap*.15,y-gap*.15,gap*.05,x,y,gap*.5);
+      if(c===1){g.addColorStop(0,'#666');g.addColorStop(1,'#0b0b0b');}else{g.addColorStop(0,'#fff');g.addColorStop(1,'#cfcbc0');}
+      cx.globalAlpha=G.over&&G.over.dead.has(p)?0.45:1;dot(x,y,gap*0.46,g);cx.globalAlpha=1;
+      if(G.over&&G.over.dead.has(p)){cx.strokeStyle='#c0392b';cx.lineWidth=2;cx.beginPath();const k=gap*.2;cx.moveTo(x-k,y-k);cx.lineTo(x+k,y+k);cx.moveTo(x+k,y-k);cx.lineTo(x-k,y+k);cx.stroke();}
+      if(p===b.last){cx.strokeStyle=c===1?'#fff':'#111';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,gap*.22,0,7);cx.stroke();}
+      if(!G.over&&b.inAtari(b.head[p])){cx.strokeStyle='#d62f14';cx.lineWidth=2.5;cx.beginPath();cx.arc(x,y,gap*.47,0,7);cx.stroke();}
+    }
+    let v=0;if(G.over&&G.over.own)v=G.over.own[p]===1?1:G.over.own[p]===2?-1:0;else if(showTerr&&G.own)v=G.own[p];
+    if(Math.abs(v)>0.3&&(!c||(v>0)!==(c===1))){const k=gap*0.3*Math.abs(v);cx.fillStyle=v>0?'#111':'#fff';cx.fillRect(x-k/2,y-k/2,k,k);}
+  }
+  if(Array.isArray(G.hint))G.hint.forEach((m,i)=>{if(!m.move)return;const[x,y]=xy(m.move);dot(x,y,gap*.36,'#1f6b54');cx.fillStyle='#fff';cx.font=`600 ${gap*.4}px Inter,sans-serif`;cx.fillText(i+1,x,y);});
+  if(cursor&&document.activeElement===cv){const[x,y]=xy(cursor);cx.strokeStyle='#1f6b54';cx.lineWidth=3;cx.strokeRect(x-gap/2,y-gap/2,gap,gap);}
+  $('caps').textContent=`Captured: Black ${b.caps[1]}, White ${b.caps[2]}`;
+  $('vary').textContent=G.branch?'Back to the game':'Try a variation';
+  $('vary').setAttribute('aria-pressed',!!G.branch);
+  $('undo').disabled=!G.over&&G.hist.length<=(G.branch?G.branch.hist.length:0);$('score').disabled=!!G.branch;
+  $('score').textContent=G.over?'Hide score':'Count score';$('score').setAttribute('aria-pressed',!!G.over);$('pass').disabled=!!G.over;
+  if(G.ended){for(const id of['pass','undo','hint','vary','score','end'])$(id).disabled=true;}
+  else{for(const id of['hint','vary'])$(id).disabled=false;$('end').disabled=false;}
+  graph();memoryPanel();askButton();
+  if(G.ended)$('retry').hidden=true;
+}
+cv.addEventListener('click',e=>{const{pad,gap}=geom(),r=cv.getBoundingClientRect();const x=Math.round((e.clientX-r.left-pad)/gap)+1,y=Math.round((e.clientY-r.top-pad)/gap)+1;if(x>=1&&y>=1&&x<=G.n&&y<=G.n)human(y*G.b.W+x);});
+cv.addEventListener('keydown',e=>{const W=G.b.W,mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-W,ArrowDown:W}[e.key];
+  if(mv){e.preventDefault();const q=(cursor||G.b.pts[(G.b.pts.length-1)/2])+(cursor?mv:0);if(G.b.c[q]!==3)cursor=q;draw();status(coord(G.b,cursor)+(G.b.c[cursor]?G.b.c[cursor]===1?' black':' white':' empty'));}
+  else if((e.key==='Enter'||e.key===' ')&&cursor){e.preventDefault();human(cursor);}});
+$('pass').onclick=()=>{if(!G.over)human(0);};
+$('undo').onclick=()=>{if(G.ended)return;stop();if(G.over&&G.b.passes<2){G.over=null;next();return;}const s=G.hist.pop();if(!s){G.over=null;newGame();return;}restore(s);G.judge=null;say('<p>Move taken back.</p>');next();};
+$('hint').onclick=()=>{if(G.ended||G.over||(!G.branch&&G.b.toPlay!==G.me))return;if(G.pre&&G.pre.sims>=1200)showHint();else{G.hint='wait';say('<p>Looking…</p>');}};
+$('terr').onclick=e=>{showTerr=!showTerr;e.target.setAttribute('aria-pressed',showTerr);draw();};
+$('vary').onclick=()=>{stop();
+  if(G.branch){const k=G.branch;G.branch=null;restore(k.snap);G.hist=k.hist;G.judge=null;say('<p>Back to your real game.</p>');}
+  else{if(G.over||G.b.toPlay!==G.me)return;G.branch={snap:snapshot(),hist:G.hist.slice()};G.judge=null;say('<p><b>Sandbox.</b> Play an idea out for both colors. Use Hint to see strong replies, then go back.</p>');}
+  next();};
+$('score').onclick=()=>{
+  if(G.ended)return;
+  if(!G.over){const coach=$('coach').innerHTML;finish();G.over.coach=coach;return;}
+  /* hide the count and carry on, even if two passes had ended the game */
+  stop();$('coach').innerHTML=G.over.coach??'<p>Score hidden. Carry on playing.</p>';
+  G.over=null;G.result=null;G.b.passes=0;G.hint=null;G.pre=null;G.own=null;next();};
+$('retry').onclick=()=>{const w=G.worst;if(!w||G.ended)return;stop();restore(w.snap);G.hist=G.hist.slice(0,w.snap.h);G.worst=null;G.judge=null;G.over=null;
+  say(`<p><b>Second chance.</b> Last time you played ${coord(w.snap.b,w.move)}. Find something better, then check with Hint.</p>`);next();};
+$('new').onclick=newGame;
+/* resigning: two presses, so a stray tap cannot throw a game away */
+let ending=0;
+function disarm(){clearTimeout(ending);ending=0;$('end').textContent='End game';}
+$('end').onclick=()=>{
+  if(G.ended)return;
+  if(!ending){$('end').textContent='Press again to lose';ending=setTimeout(disarm,4000);return;}
+  disarm();stop();
+  if(G.branch){const k=G.branch;G.branch=null;restore(k.snap);G.hist=k.hist;}
+  G.over=null;G.hint=null;G.judge=null;G.ended=true;G.result='loss';saveGame(true);draw();startReview();
+  status('You ended the game. Opponent wins.');
+  say('<p><b>Game over: counted as a loss.</b> Press New game when you are ready.</p>');
+};
+/* fill the window everywhere; also use true full screen where the browser allows it */
+function big(on){
+  if(document.body.classList.contains('big')===on)return;
+  document.body.classList.toggle('big',on);$('full').textContent=on?'Exit full screen':'Full screen board';$('full').setAttribute('aria-pressed',on);
+  try{const q=on?document.documentElement.requestFullscreen?.():document.fullscreenElement&&document.exitFullscreen();q&&q.catch(()=>{});}catch(e){}
+  draw();
+}
+$('full').onclick=()=>big(!document.body.classList.contains('big'));
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)big(false);else draw();});
+addEventListener('keydown',e=>{if(e.key==='Escape')big(false);});
+let showChance=true;try{showChance=localStorage.getItem('chance')!=='off';}catch(e){}
+function chance(){$('chancepanel').hidden=!showChance;$('chance').textContent='Winning chance: '+(showChance?'on':'off');$('chance').setAttribute('aria-pressed',showChance);}
+$('chance').onclick=()=>{showChance=!showChance;try{localStorage.setItem('chance',showChance?'on':'off');}catch(e){}chance();};
+chance();
+FOCUS.forEach((f,i)=>$('focus').add(new Option(f[0],i)));
+$('focus').onchange=()=>{$('lesson').textContent=FOCUS[+$('focus').value][1];$('drill').textContent='';G.hits=G.tries=0;};
+$('lesson').textContent=FOCUS[0][1];
+$('level').onchange=()=>{G.level=+$('level').value;};
+addEventListener('resize',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true});
+makeWorker();newGame();
+})();
+</script>
+
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});</script>
+</body>
+</html>
