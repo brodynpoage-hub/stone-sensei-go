@@ -63,6 +63,8 @@ padding:calc(env(safe-area-inset-top,0px) + 8px) max(8px,env(safe-area-inset-rig
 body.big #play>.row:first-child,body.big #chance,body.big #tip{display:none}
 body.big #board{width:max(240px,min(100%,calc(100vh - 96px)));width:max(240px,min(100%,calc(100dvh - 96px)))}
 body.big #play .row{justify-content:center!important}
+dialog svg.play{width:min(100%,260px)}
+dialog .tap{cursor:pointer;outline:none}dialog .tap:focus-visible{stroke:var(--accent);stroke-width:3}
 </style>
 <main>
 <div class="col" id="play">
@@ -131,7 +133,7 @@ body.big #play .row{justify-content:center!important}
   </div>
 </dialog>
 <div id="def" class="panel" role="status" hidden><p></p><button id="defclose">Got it</button></div>
-<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 2 · December 2026</footer>
+<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 3 · December 2026</footer>
 <script id="engine">
 /* Go engine: Chinese rules, Monte Carlo tree search with RAVE. Runs in page, worker and Node. */
 const EMPTY=0,BLACK=1,WHITE=2,EDGE=3,PASS=0;
@@ -869,7 +871,7 @@ function draw(){
   if(cursor&&document.activeElement===cv){const[x,y]=xy(cursor);cx.strokeStyle='#1f6b54';cx.lineWidth=3;cx.strokeRect(x-gap/2,y-gap/2,gap,gap);}
   $('caps').textContent=`Stones captured: by Black ${b.caps[1]}, by White ${b.caps[2]}`;
   const danger=!G.over&&!G.ended&&b.pts.some(q=>b.c[q]===G.me&&b.inAtari(b.head[q]));
-  $('tip').textContent=G.over||G.ended?'':danger?'A red ring means that group is in atari: one move from being captured.':G.mine<3?'Tap where two lines cross. Corners are a good place to start.':'';
+  $('tip').textContent=G.over||G.ended?'':danger?'A red ring means that group is in atari: one move from being captured.':G.tutorial?practiceTip():G.mine<3?'Tap where two lines cross. Corners are a good place to start.':'';
   $('vary').textContent=G.branch?'Back to the game':'Try a variation';
   $('vary').setAttribute('aria-pressed',!!G.branch);
   $('undo').disabled=!G.over&&G.hist.length<=(G.branch?G.branch.hist.length:0);$('score').disabled=!!G.branch;
@@ -987,17 +989,59 @@ const STEPS=[
  ['Capturing','<p>Black fills the last space, so the white stone is captured and removed. Connected stones share liberties and are captured together.</p>'+diagram(['.....','..x..','.x.x.','..x..','.....'],'The white stone has been removed')],
  ['Staying alive','<p>A group with two separate eyes (empty spaces inside it) can never be captured. The red circles mark Black\'s two eyes.</p>'+diagram(['.....','.....','xxxxx','x*x*x','xxxxx'],'A black group with two eyes')],
  ['Winning','<p>When both players pass, the game counts your living stones plus your territory. White gets bonus points (komi) for going second.</p>'+diagram(['..xo.','..xo.','..xo.','..xo.','..xo.'],'Black controls the left side, White the right')],
- ['The buttons','<ul><li><b>Hint:</b> suggests moves.</li><li><b>Pass:</b> skip your turn. Your opponent may use it.</li><li><b>Undo:</b> take back a move.</li><li><b>Show territory:</b> who is likely to own each area.</li><li><b>Try a variation:</b> test an idea, then return.</li><li><b>Count score:</b> see the score, press again to hide it.</li><li><b>End game:</b> give up. It counts as a loss.</li></ul><p>Reopen this guide any time with <b>How to play</b>.</p>']
+ ['The buttons','<ul><li><b>Hint:</b> suggests moves.</li><li><b>Pass:</b> skip your turn. Your opponent may use it.</li><li><b>Undo:</b> take back a move.</li><li><b>Show territory:</b> who is likely to own each area.</li><li><b>Try a variation:</b> test an idea, then return.</li><li><b>Count score:</b> see the score, press again to hide it.</li><li><b>End game:</b> give up. It counts as a loss.</li></ul><p>Reopen this guide any time with <b>How to play</b>.</p>'],
+ ['Want to try it?','<p>The tutorial is five quick moves on a small board, then an easy practice game.</p><button type="button" class="main" id="tstart">Start tutorial</button>']
 ];
+/* ---- tutorial: one idea per screen, the player makes the move ---- */
+const LESSONS=[
+ {t:'Place a stone',ask:'You play Black. Tap the red circle to place a stone where two lines cross.',rows:['.....','.....','..*..','.....','.....'],ok:'That is a move. The stone stays there unless it is captured.',hint:true},
+ {t:'Capture',ask:'The white stone has only one liberty left. Take it.',rows:['.....','..x..','.xo*.','..x..','.....'],remove:[2,2],ok:'Captured! Filling the last liberty removes the stone.'},
+ {t:'Escape',ask:'Now your stone is in atari. Add a stone beside it to give it more room.',rows:['.....','..o..','.ox*.','..o..','.....'],ok:'Saved. The two stones are one group and share three liberties.'},
+ {t:'Connect',ask:'White wants to push between your two stones. Join them first.',rows:['.....','..o..','.x*x.','.....','.....'],ok:'Connected. One group is much harder to capture than two lone stones.'},
+ {t:'Make two eyes',ask:'White has your group boxed in. Play one stone that splits the space inside into two eyes.',rows:['.....','.....','ooooo','xxxxx','x.*.x'],ok:'Your group now has two eyes, so it can never be captured.'}
+];
+let lesson=-1,solved=false,missed=false;
+function lessonBoard(){
+  const L=LESSONS[lesson],g=L.rows.map(r=>[...r]);let tx,ty;
+  g.forEach((r,y)=>r.forEach((c,x)=>{if(c==='*'){tx=x;ty=y;r[x]=solved?'x':(L.hint||missed)?'*':'.';}}));
+  if(solved&&L.remove)g[L.remove[1]][L.remove[0]]='.';
+  let taps='';if(!solved)g.forEach((r,y)=>r.forEach((c,x)=>{if(c!=='x'&&c!=='o')taps+=`<circle class="tap" cx="${20+x*30}" cy="${20+y*30}" r="15" fill="transparent" tabindex="0" role="button" aria-label="Column ${x+1}, row ${y+1}" data-ok="${x===tx&&y===ty?1:0}"/>`;}));
+  return diagram(g.map(r=>r.join('')),'Practice board').replace('role="img"','role="group" class="play"').replace('</svg>',taps+'</svg>');
+}
+function showLesson(){
+  const end=lesson===LESSONS.length,L=LESSONS[lesson];
+  $('gstep').textContent=end?'Last step':`Tutorial ${lesson+1} of ${LESSONS.length}`;$('gtitle').textContent=end?'Now play a game':L.t;
+  $('gbody').innerHTML=end?'<p>This starts a new game on the easiest settings: a 9×9 board, the Gentle opponent and a 4 stone handicap in your favor.</p><p>Surround more of the board than White. Short tips appear above the board, and <b>Hint</b> is there if you are stuck.</p>'
+    :`<p>${L.ask}</p>${lessonBoard()}<p role="status"><b>${solved?L.ok:missed?'Not quite. Try the red circle.':''}</b></p>`;
+  linkTerms($('gbody'));
+  $('gback').disabled=false;$('gnext').textContent=end?'Start practice game':'Next';$('gnext').disabled=!end&&!solved;$('gnext').classList.add('main');$('def').hidden=true;
+}
+function lessonTap(t){
+  if(t.dataset.ok==='1')solved=true;else missed=true;
+  showLesson();if(solved)$('gnext').focus();
+}
+function goLesson(i){lesson=i;solved=missed=false;showLesson();}
+function practice(){
+  $('guide').close();big(false);
+  $('size').value='9';$('level').value='0';$('color').value='1';$('hc').value='4';
+  newGame();G.tutorial=true;
+  say('<p><b>Practice game.</b> You are Black and already have four stones down. Take your time.</p>');draw();
+}
+function practiceTip(){
+  const m=G.mine;
+  return m<3?'Start by building near your head-start stones.':m<7?'Keep your stones close enough to connect.':m<12?'Look for white stones with few liberties. Can you capture any?':m<18?'Surround empty space. That is your territory.':'When no move gains anything, press Pass. Two passes end the game.';
+}
+$('gbody').addEventListener('click',e=>{if(e.target.closest('#tstart'))goLesson(0);const t=e.target.closest('.tap');if(t)lessonTap(t);});
+$('gbody').addEventListener('keydown',e=>{const t=e.target.closest('.tap');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();lessonTap(t);}});
 let step=0;
 function showStep(){
   const[title,body]=STEPS[step];$('gstep').textContent=`Step ${step+1} of ${STEPS.length}`;$('gtitle').textContent=title;$('gbody').innerHTML=body;linkTerms($('gbody'));
-  $('gback').disabled=step===0;$('gnext').textContent=step===STEPS.length-1?'Start playing':'Next';$('def').hidden=true;
+  $('gback').disabled=step===0;$('gnext').disabled=false;$('gnext').textContent=step===STEPS.length-1?'No thanks':'Next';$('gnext').classList.toggle('main',step!==STEPS.length-1);$('def').hidden=true;
 }
-function openGuide(){step=0;showStep();if(!$('guide').open)$('guide').showModal();}
+function openGuide(){step=0;lesson=-1;showStep();if(!$('guide').open)$('guide').showModal();}
 $('help').onclick=openGuide;
-$('gnext').onclick=()=>{if(step===STEPS.length-1)$('guide').close();else{step++;showStep();}};
-$('gback').onclick=()=>{step--;showStep();};
+$('gnext').onclick=()=>{if(lesson>=0){if(lesson===LESSONS.length)practice();else goLesson(lesson+1);}else if(step===STEPS.length-1)$('guide').close();else{step++;showStep();}};
+$('gback').onclick=()=>{if(lesson>0)goLesson(lesson-1);else if(lesson===0){lesson=-1;showStep();}else{step--;showStep();}};
 $('gskip').onclick=()=>$('guide').close();
 $('guide').addEventListener('close',()=>{$('def').hidden=true;try{localStorage.setItem('sensei-guide','seen');}catch(e){}});
 
