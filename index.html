@@ -696,7 +696,7 @@ function keepLocal(){try{localStorage.setItem(KEY,JSON.stringify(recent()));}cat
 function relearn(){model=learn(recent().filter(g=>g.id!==(G&&G.id)));memoryPanel();}
 function saveGame(resigned){
   if(G.mine<4&&!resigned)return;
-  const rec={id:G.id,ts:G.ts,n:G.n,hc:G.hc,me:G.me,moves:G.log.slice(),result:G.result};
+  const rec={id:G.id,ts:G.ts,n:G.n,hc:G.hc,me:G.me,moves:G.log.slice(),result:G.tutorial?null:G.result};
   games.set(rec.id,rec);keepLocal();
   clearTimeout(saveTimer);saveTimer=setTimeout(()=>upload(rec),1500);
 }
@@ -907,12 +907,12 @@ let ending=0;
 function disarm(){clearTimeout(ending);ending=0;$('end').textContent='End game';}
 $('end').onclick=()=>{
   if(G.ended)return;
-  if(!ending){$('end').textContent='Press again to lose';ending=setTimeout(disarm,4000);return;}
+  if(!ending){$('end').textContent=G.tutorial?'Press again to end':'Press again to lose';ending=setTimeout(disarm,4000);return;}
   disarm();stop();
   if(G.branch){const k=G.branch;G.branch=null;restore(k.snap);G.hist=k.hist;}
   G.over=null;G.hint=null;G.judge=null;G.ended=true;G.result='loss';saveGame(true);draw();startReview();
-  status('You ended the game. Opponent wins.');
-  say('<p><b>Game over: counted as a loss.</b> Press New game when you are ready.</p>');
+  status(G.tutorial?'You ended the practice game.':'You ended the game. Opponent wins.');
+  say(`<p><b>${G.tutorial?'Practice over. It does not count as a win or loss.':'Game over: counted as a loss.'}</b> Press Start game when you are ready.</p>`);
 };
 /* fill the window everywhere; also use true full screen where the browser allows it */
 function big(on){
@@ -1011,7 +1011,7 @@ function lessonBoard(){
 function showLesson(){
   const end=lesson===LESSONS.length,L=LESSONS[lesson];
   $('gstep').textContent=end?'Last step':`Tutorial ${lesson+1} of ${LESSONS.length}`;$('gtitle').textContent=end?'Now play a game':L.t;
-  $('gbody').innerHTML=end?'<p>This starts a new game on the easiest settings: a 9×9 board, the Gentle opponent and a 4 stone handicap in your favor.</p><p>Surround more of the board than White. Short tips appear above the board, and <b>Hint</b> is there if you are stuck.</p>'
+  $('gbody').innerHTML=end?'<p>This starts a new game on the easiest settings: a 9×9 board, the Gentle opponent and a 4 stone handicap in your favor. It does not count as a win or a loss.</p><p>Surround more of the board than White. Short tips appear above the board, and <b>Hint</b> is there if you are stuck.</p>'
     :`<p>${L.ask}</p>${lessonBoard()}<p role="status"><b>${solved?L.ok:missed?'Not quite. Try the red circle.':''}</b></p>`;
   linkTerms($('gbody'));
   $('gback').disabled=false;$('gnext').textContent=end?'Start practice game':'Next';$('gnext').disabled=!end&&!solved;$('gnext').classList.add('main');$('def').hidden=true;
@@ -1025,7 +1025,7 @@ function practice(){
   $('guide').close();big(false);
   $('size').value='9';$('level').value='0';$('color').value='1';$('hc').value='4';
   newGame();G.tutorial=true;
-  say('<p><b>Practice game.</b> You are Black and already have four stones down. Take your time.</p>');draw();
+  say('<p><b>Practice game.</b> You are Black and already have four stones down. This game does not count as a win or loss, so take your time.</p>');draw();
 }
 function practiceTip(){
   const m=G.mine;
