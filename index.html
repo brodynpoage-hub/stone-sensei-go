@@ -74,7 +74,7 @@ dialog .tap{cursor:pointer;outline:none}dialog .tap:focus-visible{stroke:var(--a
   <canvas id="board" tabindex="0" aria-label="Go board. Tap to place a stone, or use arrow keys and Enter."></canvas>
   <div class="row">
     <button id="pass">Pass</button><button id="undo">Undo</button><button id="hint" class="main">Hint</button>
-    <button id="terr" aria-pressed="false">Show territory</button><button id="vary">Try a variation</button><button id="score">Count score</button><button id="end">End game</button><button id="full" aria-pressed="false">Full screen board</button><button id="chance" aria-pressed="true">Winning chance: on</button>
+    <button id="terr" aria-pressed="false">Show territory</button><button id="vary">Try a variation</button><button id="score">Count score</button><button id="end">End game</button><button id="full" aria-pressed="false">Full screen board</button><button id="chance" aria-pressed="false">Winning chance: off</button>
   </div>
 </div>
 <div class="col">
@@ -102,7 +102,7 @@ dialog .tap{cursor:pointer;outline:none}dialog .tap:focus-visible{stroke:var(--a
   <div class="panel">
     <h2>What your opponent has learned</h2>
     <p id="record"></p><p id="habits"></p><p id="guesses" class="mute"></p>
-    <div class="row"><button id="learn" aria-pressed="true">Learn from my games: on</button><button id="forget">Forget my games</button></div>
+    <div class="row"><button id="learn" aria-pressed="false">Learn from my games: off</button><button id="forget">Forget my games</button></div>
   </div>
   <div class="panel" id="chancepanel">
     <h2>Your winning chance</h2>
@@ -592,7 +592,7 @@ function next(){
   }else{
     if(b.passes){answerPass();return;}
     status('Opponent is thinking…');const L=LEVELS[G.level];
-    search(b,L.ms,L.sims,(res,done)=>{if(done)aiMove(res);},useGames);
+    search(b,L.ms,L.sims,(res,done)=>{if(done)aiMove(res);},useGames&&!G.tutorial);
   }
 }
 /* you passed: scan the whole board before deciding whether to pass back */
@@ -650,7 +650,7 @@ function human(p){
     const pre=G.pre;
     G.judge=(p&&pre&&pre.sims>=1000&&pre.moves.length)?{before:pre.moves[0].win,best:pre.moves[0].move,played:p,snap}:null;
     if(p){G.mine++;drill(b,p,col);
-      if(useGames&&model&&model.turns>=MIN_TURNS){const c=b.pts.filter(q=>b.isLegal(q,col)&&!b.isEye(q,col)),pr=predict(model,b,col,c);
+      if(useGames&&!G.tutorial&&model&&model.turns>=MIN_TURNS){const c=b.pts.filter(q=>b.isLegal(q,col)&&!b.isEye(q,col)),pr=predict(model,b,col,c);
         const top=c.map((q,i)=>[pr[i],q]).sort((x,y)=>y[0]-x[0]).slice(0,3);G.guess++;if(top.some(t=>t[1]===p))G.guessed++;}}
   }else G.hist.push(snapshot());
   place(p,col);next();
@@ -689,14 +689,14 @@ function graph(){
 
 /* ---- saved games ---- */
 const KEY='sensei-games',KEEP=60,games=new Map();
-let model=null,useGames=true,cloud=null,saveTimer=0,writing=Promise.resolve(),cloudState='loading';
-try{for(const g of JSON.parse(localStorage.getItem(KEY)||'[]'))games.set(g.id,g);useGames=localStorage.getItem('sensei-learn')!=='off';}catch(e){}
+let model=null,useGames=false,cloud=null,saveTimer=0,writing=Promise.resolve(),cloudState='loading';
+try{for(const g of JSON.parse(localStorage.getItem(KEY)||'[]'))games.set(g.id,g);useGames=localStorage.getItem('sensei-learn')==='on';}catch(e){}
 const recent=()=>[...games.values()].sort((a,b)=>b.ts-a.ts).slice(0,KEEP);
 function keepLocal(){try{localStorage.setItem(KEY,JSON.stringify(recent()));}catch(e){}}
 function relearn(){model=learn(recent().filter(g=>g.id!==(G&&G.id)));memoryPanel();}
 function saveGame(resigned){
-  if(G.mine<4&&!resigned)return;
-  const rec={id:G.id,ts:G.ts,n:G.n,hc:G.hc,me:G.me,moves:G.log.slice(),result:G.tutorial?null:G.result};
+  if(G.tutorial||G.mine<4&&!resigned)return;
+  const rec={id:G.id,ts:G.ts,n:G.n,hc:G.hc,me:G.me,moves:G.log.slice(),result:G.result};
   games.set(rec.id,rec);keepLocal();
   clearTimeout(saveTimer);saveTimer=setTimeout(()=>upload(rec),1500);
 }
@@ -924,7 +924,7 @@ function big(on){
 $('full').onclick=()=>big(!document.body.classList.contains('big'));
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)big(false);else draw();});
 addEventListener('keydown',e=>{if(e.key==='Escape')big(false);});
-let showChance=true;try{showChance=localStorage.getItem('chance')!=='off';}catch(e){}
+let showChance=false;try{showChance=localStorage.getItem('chance')==='on';}catch(e){}
 function chance(){$('chancepanel').hidden=!showChance;$('chance').textContent='Winning chance: '+(showChance?'on':'off');$('chance').setAttribute('aria-pressed',showChance);}
 $('chance').onclick=()=>{showChance=!showChance;try{localStorage.setItem('chance',showChance?'on':'off');}catch(e){}chance();};
 chance();
@@ -1011,7 +1011,7 @@ function lessonBoard(){
 function showLesson(){
   const end=lesson===LESSONS.length,L=LESSONS[lesson];
   $('gstep').textContent=end?'Last step':`Tutorial ${lesson+1} of ${LESSONS.length}`;$('gtitle').textContent=end?'Now play a game':L.t;
-  $('gbody').innerHTML=end?'<p>This starts a new game on the easiest settings: a 9×9 board, the Gentle opponent and a 4 stone handicap in your favor. It does not count as a win or a loss.</p><p>Surround more of the board than White. Short tips appear above the board, and <b>Hint</b> is there if you are stuck.</p>'
+  $('gbody').innerHTML=end?'<p>This starts a new game on the easiest settings: a 9×9 board, the Gentle opponent and a 4 stone handicap in your favor. It does not count as a win or a loss, and your opponent does not learn from it.</p><p>Surround more of the board than White. Short tips appear above the board, and <b>Hint</b> is there if you are stuck.</p>'
     :`<p>${L.ask}</p>${lessonBoard()}<p role="status"><b>${solved?L.ok:missed?'Not quite. Try the red circle.':''}</b></p>`;
   linkTerms($('gbody'));
   $('gback').disabled=false;$('gnext').textContent=end?'Start practice game':'Next';$('gnext').disabled=!end&&!solved;$('gnext').classList.add('main');$('def').hidden=true;
