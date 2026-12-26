@@ -802,7 +802,7 @@ function startReview(){
 }
 function reviewPanel(){
   $('review').textContent='Game review: '+(reviewOn?'on':'off');$('review').setAttribute('aria-pressed',reviewOn);
-  if(!reviewKey)$('report').innerHTML=`<p class="mute">${reviewOn?'When this game ends, I will sum up where it went wrong.':'Turn on for a summary of your mistakes after a game ends.'}</p>`;
+  if(!reviewKey)$('report').innerHTML=`<p class="mute">${reviewOn?'When this game ends, I will sum up where it went wrong.':'Turn on for a summary of your mistakes when a game ends. You can switch it on during a game or right after it finishes.'}</p><p class="mute"><b>Only the current game can be reviewed.</b> Starting a new game or closing the app clears its moves.</p>`;
 }
 $('review').onclick=()=>{reviewOn=!reviewOn;try{localStorage.setItem('sensei-review',reviewOn?'on':'off');}catch(e){}
   if(!reviewOn)cancelReview();reviewPanel();startReview();};
