@@ -1008,6 +1008,9 @@ try{if(!localStorage.getItem('sensei-guide'))openGuide();}catch(e){}
 })();
 </script>
 
+<script>if(location.hostname.includes('-git-experimental')){document.title='Sensei Beta';
+document.querySelector('meta[name="apple-mobile-web-app-title"]').content='Sensei Beta';
+document.querySelector('h1').insertAdjacentHTML('beforeend',' <small style="font-size:12px;border:1px solid;border-radius:999px;padding:2px 8px;vertical-align:middle">Beta</small>');}</script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});</script>
 </body>
