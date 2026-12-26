@@ -15,47 +15,60 @@
 <title>Stone Sensei Go</title>
 <meta name="claude:search" content="Play the board game Go (weiqi, baduk) against a computer opponent in the browser on 9x9 or 13x13. A coach offers hints, territory view, move feedback, a win-chance graph, try-a-variation mode and strategy practice goals. Wooden board with black and white stones.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Zen+Old+Mincho:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-/* layout: board left, coach column right; stacks on phones */
-:root{--bg:#e9ece6;--panel:#f7f8f4;--fg:#1d2621;--mute:#5b675f;--line:#c9d0c6;--accent:#1f6b54;--on:#fff;--warn:#a3341f;--wood:#d9ab62;--ink:#3a2a12;
---disp:'Zen Old Mincho',Georgia,serif;--body:Inter,system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a17;--panel:#1d2521;--fg:#e6ece7;--mute:#9aa8a0;--line:#34403a;--accent:#6fc7a6;--on:#08150f;--warn:#ff8f74;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#141a17;--panel:#1d2521;--fg:#e6ece7;--mute:#9aa8a0;--line:#34403a;--accent:#6fc7a6;--on:#08150f;--warn:#ff8f74;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
+/* shadcn-style: zinc neutrals, 1px borders, soft radius. Board left, cards right; stacks on phones */
+:root{--bg:#fafafa;--panel:#fff;--fg:#09090b;--mute:#63636b;--line:#e4e4e7;--soft:#f4f4f5;--accent:#18181b;--on:#fafafa;--ring:#71717a;--warn:#b91c1c;--wood:#d9ab62;--ink:#3a2a12}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#09090b;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#09090b;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
-main{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+body{background:var(--bg);color:var(--fg);font:14px/1.55 Inter,system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
+main{max-width:1060px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
-h1{font:700 26px/1.2 var(--disp);margin:0}
-h2{font:700 16px var(--disp);margin:0 0 6px}
+h1{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:0}
+h2{font-size:15px;font-weight:600;letter-spacing:-.01em;margin:0 0 8px}
+h3{font-size:14px;font-weight:600;margin:0 0 4px}
 .col{display:grid;gap:12px;min-width:0}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 2px rgb(0 0 0/.05)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button,select{font:600 13px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:8px 11px;cursor:pointer}
-button.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
-button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+button,select{font:500 13px Inter,system-ui,sans-serif;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:38px;padding:7px 12px;cursor:pointer}
+button:hover:not(:disabled),select:hover{background:var(--soft)}
+button.main,button.main:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--on)}
+button[aria-pressed="true"]{background:var(--soft);border-color:var(--ring)}
 button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-label{display:grid;gap:2px;font-size:12px;color:var(--mute)}
-#board{width:100%;aspect-ratio:1;display:block;border-radius:6px;background:var(--wood);touch-action:manipulation}
-#status{font-weight:600;min-height:21px}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+label{display:grid;gap:4px;font-size:12px;font-weight:500;color:var(--mute)}
+#board{width:100%;aspect-ratio:1;display:block;border-radius:12px;background:var(--wood);touch-action:manipulation}
+#status{font-weight:600;min-height:22px}
+#tip{margin:-6px 0 0}
 .mute{color:var(--mute)}.warn{color:var(--warn)}
-ol{margin:6px 0 0;padding-left:20px}
-#report svg{display:block;width:min(100%,200px);background:var(--wood);border-radius:4px;margin:4px 0 10px}
-#report progress{width:100%;accent-color:var(--accent)}
+ol,ul{margin:6px 0 0;padding-left:20px}
 #graph{width:100%;height:70px;display:block}
 p{margin:4px 0}
+summary{cursor:pointer;font-weight:600}
+.term{all:unset;cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
+.term:focus-visible{outline:2px solid var(--ring)}
+dl{margin:8px 0 0}dt{font-weight:600;margin-top:10px}dd{margin:0;color:var(--mute)}
+dialog{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 48px);overflow:auto;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 20px 50px rgb(0 0 0/.3)}
+dialog::backdrop{background:rgb(0 0 0/.55)}
+dialog svg{display:block;width:min(100%,210px);margin:12px auto;background:var(--wood);border-radius:8px}
+.badge{display:inline-block;background:var(--soft);border-radius:999px;padding:1px 10px;font-size:12px;font-weight:500}
+#def{position:fixed;z-index:40;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);max-width:420px;margin:0 auto;display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+#def p{margin:0}
+#report svg{display:block;width:min(100%,200px);background:var(--wood);border-radius:8px;margin:4px 0 10px}
+#report progress{width:100%;accent-color:var(--accent)}
 body.big{overflow:hidden}
 body.big #play{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;align-content:center;justify-items:center;gap:8px;
 padding:calc(env(safe-area-inset-top,0px) + 8px) max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 8px) max(8px,env(safe-area-inset-left,0px));grid-template-columns:minmax(0,1fr)}
-body.big #play>.row:first-child,body.big #chance{display:none}
+body.big #play>.row:first-child,body.big #chance,body.big #tip{display:none}
 body.big #board{width:max(240px,min(100%,calc(100vh - 96px)));width:max(240px,min(100%,calc(100dvh - 96px)))}
 body.big #play .row{justify-content:center!important}
 </style>
 <main>
 <div class="col" id="play">
-  <div class="row" style="justify-content:space-between"><h1>Stone Sensei <span lang="zh">围棋</span></h1><span class="mute" id="caps"></span></div>
-  <div id="status" role="status" aria-live="polite"></div>
+  <div class="row" style="justify-content:space-between"><h1>Stone Sensei <span lang="zh">围棋</span></h1><button id="help">How to play</button></div>
+  <div id="status" role="status" aria-live="polite"></div><p id="tip" class="mute"></p>
+  <span class="badge" id="caps" style="justify-self:start"></span>
   <canvas id="board" tabindex="0" aria-label="Go board. Tap to place a stone, or use arrow keys and Enter."></canvas>
   <div class="row">
     <button id="pass">Pass</button><button id="undo">Undo</button><button id="hint" class="main">Hint</button>
@@ -64,13 +77,15 @@ body.big #play .row{justify-content:center!important}
 </div>
 <div class="col">
   <div class="panel">
+    <h2>New game</h2>
     <div class="row">
       <label>Board<select id="size"><option value="9">9×9</option><option value="13">13×13</option></select></label>
       <label>Opponent<select id="level"><option value="0">Gentle</option><option value="1" selected>Steady</option><option value="2">Strong</option><option value="3">Toughest</option></select></label>
       <label>You play<select id="color"><option value="1">Black (first)</option><option value="2">White</option><option value="0">Random</option></select></label>
       <label>Handicap<select id="hc"><option value="0">None</option><option value="2">2 stones</option><option value="3">3 stones</option><option value="4">4 stones</option></select></label>
-      <button id="new" class="main">New game</button>
+      <button id="new" class="main">Start game</button>
     </div>
+    <p class="mute">New to Go? Try 9×9, Gentle, with a 4 stone handicap (a head start).</p>
   </div>
   <div class="panel"><div class="row" style="justify-content:space-between"><h2>Coach</h2><button id="ask" class="main">Ask for advice (3 left)</button></div><div id="coach" aria-live="polite"></div><button id="retry" hidden>Replay my costliest move</button></div>
   <div class="panel">
@@ -92,12 +107,31 @@ body.big #play .row{justify-content:center!important}
     <svg id="graph" viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Winning chance over the game"></svg>
     <p id="graphnote" class="mute"></p>
   </div>
-  <details class="panel"><summary><b>Rules in one minute</b></summary>
-    <p>Take turns placing stones on intersections. Stones of one color that touch along lines form a group. A group's liberties are the empty points next to it; fill the last one and the group is captured. You may not play a move that leaves your own group with no liberties unless it captures, or immediately retake a ko.</p>
-    <p>A group with two separate eyes can never be captured. When both players pass, each counts stones plus surrounded empty points (Chinese scoring). White gets 7.5 points of komi for moving second (0.5 in handicap games).</p>
+  <details class="panel"><summary>Rules in plain words</summary>
+    <ol>
+      <li><b>Take turns.</b> Black goes first. Put one stone where two lines cross. Stones never move.</li>
+      <li><b>Claim space.</b> The goal is to control more of the board than your opponent.</li>
+      <li><b>Capture.</b> Stones of one color joined along the lines form a group. The empty points touching it are its liberties (breathing spaces). Fill the last one and the whole group is removed.</li>
+      <li><b>No suicide.</b> You cannot play a stone that would have no liberties, unless that move captures something.</li>
+      <li><b>No instant repeats.</b> You cannot undo the board to how it just was. This is the ko rule.</li>
+      <li><b>Finish.</b> Pass when you have nothing useful to do. Two passes in a row end the game.</li>
+      <li><b>Score.</b> Count your living stones plus the empty points only you surround. White also gets 7.5 bonus points (komi) for going second, or 0.5 in a handicap game.</li>
+    </ol>
   </details>
+  <details class="panel"><summary>Go words explained</summary><dl id="glossary"></dl></details>
 </div>
 </main>
+<dialog id="guide" aria-labelledby="gtitle">
+  <span class="badge" id="gstep"></span>
+  <h2 id="gtitle" style="margin-top:8px;font-size:18px"></h2>
+  <div id="gbody"></div>
+  <div class="row" style="justify-content:space-between;margin-top:12px">
+    <button id="gskip">Close</button>
+    <span class="row"><button id="gback">Back</button><button id="gnext" class="main">Next</button></span>
+  </div>
+</dialog>
+<div id="def" class="panel" role="status" hidden><p></p><button id="defclose">Got it</button></div>
+<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 2 · December 2026</footer>
 <script id="engine">
 /* Go engine: Chinese rules, Monte Carlo tree search with RAVE. Runs in page, worker and Node. */
 const EMPTY=0,BLACK=1,WHITE=2,EDGE=3,PASS=0;
@@ -489,7 +523,7 @@ const FOCUS=[
  ['Third and fourth line','In the opening, the third line secures territory and the fourth builds influence toward the center. Lines one and two are usually too small early on.',(b,p,n)=>n<=8?(b.line(p)===3||b.line(p)===4):null],
  ['Stay connected','Connected stones share liberties and are hard to kill. Keep your stones linked, and cut the opponent where you can.',(b,p,n,me)=>n>1?[...b.d4,...b.diag].some(d=>b.c[p+d]===me):null],
  ['Fight: press and cut','Play next to enemy stones to take their liberties. Check your own liberties before every attack.',(b,p,n,me)=>n>1?b.d4.some(d=>b.c[p+d]===3-me):null],
- ['Big open points','Before answering every local move, ask whether there is a bigger empty area elsewhere. This is called tenuki.',(b,p,n)=>n>2&&n<=15?(b.last?b.dist(p,b.last)>5:null):null]
+ ['Big open points','Before answering every local move, ask whether there is a bigger empty area elsewhere. Go players call this tenuki.',(b,p,n)=>n>2&&n<=15?(b.last?b.dist(p,b.last)>5:null):null]
 ];
 const cornerDist=(b,p)=>{const x=p%b.W,y=(p/b.W)|0;return Math.max(Math.min(x,b.n+1-x),Math.min(y,b.n+1-y));};
 
@@ -539,7 +573,7 @@ function newGame(){
   /* handicap stones are the player's head start, so a random draw with handicap gives Black */
   const me=pick||(hc||Math.random()<0.5?1:2);
   G={asks:3,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:Date.now(),log:[],result:null,guess:0,guessed:0,n,me,hc,b,komi:hc?0.5:7.5,level:+$('level').value,hist:[],seen:new Set([b.c.join('')]),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
-  cursor=null;$('coach').innerHTML='<p>Tap an intersection to play. Ask for a <b>Hint</b> any time. I will comment when a move costs you.</p>';
+  cursor=null;$('coach').innerHTML='<p>Welcome. Tap where two lines cross to place a stone. Stuck? Press <b>Hint</b>. I will comment when a move costs you. Words with a dotted underline can be tapped for a definition.</p>';
   if(!pick)say(`<p><b>You play ${me===1?'Black':'White'}.</b> ${hc?'Handicap stones go to you, so Random gives you Black.':me===1?'You move first.':'The opponent moves first.'}</p>`,true);
   $('drill').textContent='';relearn();next();
 }
@@ -833,7 +867,9 @@ function draw(){
   }
   if(Array.isArray(G.hint))G.hint.forEach((m,i)=>{if(!m.move)return;const[x,y]=xy(m.move);dot(x,y,gap*.36,'#1f6b54');cx.fillStyle='#fff';cx.font=`600 ${gap*.4}px Inter,sans-serif`;cx.fillText(i+1,x,y);});
   if(cursor&&document.activeElement===cv){const[x,y]=xy(cursor);cx.strokeStyle='#1f6b54';cx.lineWidth=3;cx.strokeRect(x-gap/2,y-gap/2,gap,gap);}
-  $('caps').textContent=`Captured: Black ${b.caps[1]}, White ${b.caps[2]}`;
+  $('caps').textContent=`Stones captured: by Black ${b.caps[1]}, by White ${b.caps[2]}`;
+  const danger=!G.over&&!G.ended&&b.pts.some(q=>b.c[q]===G.me&&b.inAtari(b.head[q]));
+  $('tip').textContent=G.over||G.ended?'':danger?'A red ring means that group is in atari: one move from being captured.':G.mine<3?'Tap where two lines cross. Corners are a good place to start.':'';
   $('vary').textContent=G.branch?'Back to the game':'Try a variation';
   $('vary').setAttribute('aria-pressed',!!G.branch);
   $('undo').disabled=!G.over&&G.hist.length<=(G.branch?G.branch.hist.length:0);$('score').disabled=!!G.branch;
@@ -894,9 +930,81 @@ FOCUS.forEach((f,i)=>$('focus').add(new Option(f[0],i)));
 $('focus').onchange=()=>{$('lesson').textContent=FOCUS[+$('focus').value][1];$('drill').textContent='';G.hits=G.tries=0;};
 $('lesson').textContent=FOCUS[0][1];
 $('level').onchange=()=>{G.level=+$('level').value;};
+/* ---- help for new players ---- */
+const TERMS=[
+ ['Atari','atari','A group with only one liberty left. It can be captured on the next move.'],
+ ['Liberty','libert(?:y|ies)','An empty point directly beside a stone or group, along a line. Think of it as breathing space.'],
+ ['Group','groups?','Stones of one color connected along the lines. They live or die together. Diagonal stones are not connected.'],
+ ['Capture','captur(?:e|es|ed|ing)','Filling a group\'s last liberty, which removes it from the board.'],
+ ['Eye','eyes?','An empty space fully inside your group. A group with two separate eyes can never be captured.'],
+ ['Dead stones','dead','Stones that cannot avoid capture. They are removed when the score is counted.'],
+ ['Territory','territory','Empty points surrounded by only one color. Each is worth one point.'],
+ ['Ko','ko','A rule that stops two players recapturing back and forth forever. Play somewhere else first.'],
+ ['Komi','komi','Bonus points for White, because Black gets to move first.'],
+ ['Handicap','handicap','Extra stones placed for the weaker player before the game starts.'],
+ ['Tenuki','tenuki','Leaving the local fight to play somewhere more valuable.'],
+ ['Connect','connect(?:s|ed)?','Joining stones into one group, which makes them harder to capture.'],
+ ['Cut','cut','A move that stops enemy stones from joining up.'],
+ ['Invasion','invasion|invades?','A stone played inside the area the opponent hoped to claim.'],
+ ['Neutral point','neutral points?','An empty point between both colors. Under this game\'s scoring it is still worth a point if you put a stone on it.'],
+ ['Opening','opening','The first moves, when players stake out corners and sides.'],
+ ['Middle game','middle game','The fighting stage: attacking, defending and invading.'],
+ ['Endgame','endgame','The last stage, when borders are closed up.'],
+ ['Lines','(?:first|third(?: and fourth)?|fourth|outer two) lines?','Counted inward from the edge. The first line is the edge itself.']
+];
+const WORDS=new RegExp('\\b(?:'+TERMS.map(t=>'('+t[1]+')').join('|')+')\\b','gi');
+function linkTerms(el){
+  const seen=new Set([...el.querySelectorAll('.term')].map(t=>+t.dataset.t)),walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),nodes=[];
+  while(walk.nextNode())if(!walk.currentNode.parentElement.closest('button,summary,h1,h2,h3,dt,svg'))nodes.push(walk.currentNode);
+  for(const node of nodes){
+    const text=node.nodeValue,parts=[];let last=0;
+    for(const m of text.matchAll(WORDS)){const i=m.slice(1).findIndex(Boolean);if(seen.has(i))continue;seen.add(i);
+      const b=document.createElement('button');b.type='button';b.className='term';b.dataset.t=i;b.textContent=m[0];parts.push(text.slice(last,m.index),b);last=m.index+m[0].length;}
+    if(parts.length){parts.push(text.slice(last));node.replaceWith(...parts);}
+  }
+}
+const linked=['coach','lesson','status','tip','report','habits'].map($);
+const watcher=new MutationObserver(()=>{watcher.disconnect();linked.forEach(linkTerms);watch();});
+function watch(){linked.forEach(el=>watcher.observe(el,{childList:true,subtree:true,characterData:true}));}
+TERMS.forEach(([name,,meaning])=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=name;d.textContent=meaning;$('glossary').append(t,d);});
+function define(i){const[name,,meaning]=TERMS[i],para=$('def').querySelector('p'),b=document.createElement('b');b.textContent=name+': ';para.replaceChildren(b,meaning);
+  /* inside the guide the card must live in the dialog to be seen */
+  ($('guide').open?$('guide'):document.body).append($('def'));$('def').hidden=false;}
+document.addEventListener('click',e=>{const t=e.target.closest('.term');if(t)define(+t.dataset.t);});
+$('defclose').onclick=()=>{$('def').hidden=true;};
+
+function diagram(rows,label){
+  const n=rows.length;let s='';
+  for(let i=0;i<n;i++){const a=20+i*30;s+=`<path d="M20 ${a}H${20+(n-1)*30}M${a} 20V${20+(n-1)*30}" stroke="var(--ink)"/>`;}
+  rows.forEach((r,y)=>[...r].forEach((c,x)=>{const cx=20+x*30,cy=20+y*30;
+    if(c==='x'||c==='o')s+=`<circle cx="${cx}" cy="${cy}" r="13" fill="${c==='x'?'#111':'#f4f2ea'}"/>`;
+    if(c==='*')s+=`<circle cx="${cx}" cy="${cy}" r="8" fill="none" stroke="#c0271a" stroke-width="3.5"/>`;}));
+  return`<svg viewBox="0 0 ${40+(n-1)*30} ${40+(n-1)*30}" role="img" aria-label="${label}">${s}</svg>`;
+}
+const STEPS=[
+ ['Welcome to Go','<p>Two players take turns placing stones where the lines cross. You want to surround more of the board than your opponent.</p>'+diagram(['.....','.x...','...o.','..x..','.....'],'Stones placed where lines cross')+'<p>Stones never move once placed.</p>'],
+ ['Breathing spaces','<p>Each empty point beside a stone, along a line, is a liberty. This white stone has one left, marked in red. That is called atari.</p>'+diagram(['.....','..x..','.xo*.','..x..','.....'],'A white stone with one liberty left')],
+ ['Capturing','<p>Black fills the last space, so the white stone is captured and removed. Connected stones share liberties and are captured together.</p>'+diagram(['.....','..x..','.x.x.','..x..','.....'],'The white stone has been removed')],
+ ['Staying alive','<p>A group with two separate eyes (empty spaces inside it) can never be captured. The red circles mark Black\'s two eyes.</p>'+diagram(['.....','.....','xxxxx','x*x*x','xxxxx'],'A black group with two eyes')],
+ ['Winning','<p>When both players pass, the game counts your living stones plus your territory. White gets bonus points (komi) for going second.</p>'+diagram(['..xo.','..xo.','..xo.','..xo.','..xo.'],'Black controls the left side, White the right')],
+ ['The buttons','<ul><li><b>Hint:</b> suggests moves.</li><li><b>Pass:</b> skip your turn. Your opponent may use it.</li><li><b>Undo:</b> take back a move.</li><li><b>Show territory:</b> who is likely to own each area.</li><li><b>Try a variation:</b> test an idea, then return.</li><li><b>Count score:</b> see the score, press again to hide it.</li><li><b>End game:</b> give up. It counts as a loss.</li></ul><p>Reopen this guide any time with <b>How to play</b>.</p>']
+];
+let step=0;
+function showStep(){
+  const[title,body]=STEPS[step];$('gstep').textContent=`Step ${step+1} of ${STEPS.length}`;$('gtitle').textContent=title;$('gbody').innerHTML=body;linkTerms($('gbody'));
+  $('gback').disabled=step===0;$('gnext').textContent=step===STEPS.length-1?'Start playing':'Next';$('def').hidden=true;
+}
+function openGuide(){step=0;showStep();if(!$('guide').open)$('guide').showModal();}
+$('help').onclick=openGuide;
+$('gnext').onclick=()=>{if(step===STEPS.length-1)$('guide').close();else{step++;showStep();}};
+$('gback').onclick=()=>{step--;showStep();};
+$('gskip').onclick=()=>$('guide').close();
+$('guide').addEventListener('close',()=>{$('def').hidden=true;try{localStorage.setItem('sensei-guide','seen');}catch(e){}});
+
 addEventListener('resize',draw);
 new MutationObserver(draw).observe(document.documentElement,{attributes:true});
-makeWorker();newGame();
+makeWorker();newGame();watch();linked.forEach(linkTerms);
+try{if(!localStorage.getItem('sensei-guide'))openGuide();}catch(e){}
 })();
 </script>
 
