@@ -94,9 +94,9 @@ body.big #bgs{display:none}
   <div class="panel">
     <h2>New game</h2>
     <div class="row">
-      <label>Board<select id="size"><option value="9">9×9</option><option value="13">13×13</option></select></label>
+      <label>Board<select id="size"><option value="9">9×9</option><option value="13">13×13</option><option value="19">19×19</option></select></label>
       <label>Opponent<select id="level"><option value="0">Gentle</option><option value="1" selected>Steady</option><option value="2">Strong</option><option value="3">Toughest</option></select></label>
-      <label>You play<select id="color"><option value="1">Black (first)</option><option value="2">White</option><option value="0">Random</option></select></label>
+      <label>You play<select id="color"><option value="1">Black</option><option value="2">White</option><option value="0">Random</option></select></label>
       <label>Handicap<select id="hc"><option value="0">None</option><option value="2">2 stones</option><option value="3">3 stones</option><option value="4">4 stones</option></select></label>
       <button id="new" class="main">Start game</button>
     </div>
@@ -146,7 +146,7 @@ body.big #bgs{display:none}
   </div>
 </dialog>
 <div id="def" class="panel" role="status" hidden><p></p><button id="defclose">Got it</button></div>
-<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 3 · December 2026</footer>
+<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 4 · December 2026</footer>
 <script id="engine">
 /* Go engine: Chinese rules, Monte Carlo tree search with RAVE. Runs in page, worker and Node. */
 const EMPTY=0,BLACK=1,WHITE=2,EDGE=3,PASS=0;
@@ -565,7 +565,7 @@ function stop(){job++;worker&&worker.postMessage({stop:true});}
 /* positional superko */
 function repeats(b,p,col){if(!G||b.c[p]!==0||!b.isLegal(p,col))return false;const t=b.clone();if(!t.play(p,col))return false;return G.seen.has(t.c.join(''));}
 
-const coord=(b,p)=>'ABCDEFGHJKLMN'[p%b.W-1]+(b.n+1-((p/b.W)|0));
+const coord=(b,p)=>'ABCDEFGHJKLMNOPQRST'[p%b.W-1]+(b.n+1-((p/b.W)|0));
 function describe(b,p,col){
   if(!p)return'pass, since little is left to gain';
   const why=[],t=b.clone(),taken=t.play(p,col);
@@ -587,7 +587,7 @@ function newGame(){
   disarm();cancelReview();reviewPanel();stop();const n=+$('size').value,hc=+$('hc').value,pick=+$('color').value,b=setupBoard(n,hc);
   /* handicap stones are the player's head start, so a random draw with handicap gives Black */
   const me=pick||(hc||Math.random()<0.5?1:2);
-  G={asks:3,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:Date.now(),log:[],result:null,guess:0,guessed:0,n,me,hc,b,komi:hc?0.5:7.5,level:+$('level').value,hist:[],seen:new Set([b.c.join('')]),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
+  G={undos:3,asks:3,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:Date.now(),log:[],result:null,guess:0,guessed:0,n,me,hc,b,komi:hc?0.5:7.5,level:+$('level').value,hist:[],seen:new Set([b.c.join('')]),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
   cursor=null;$('coach').innerHTML=coachOn?WELCOME:COACH_OFF;
   if(!pick)say(`<p><b>You play ${me===1?'Black':'White'}.</b> ${hc?'Handicap stones go to you, so Random gives you Black.':me===1?'You move first.':'The opponent moves first.'}</p>`,true,true);
   $('drill').textContent='';relearn();next();
@@ -686,7 +686,7 @@ function showHint(){
 function finish(){
   stop();status('Counting…');G.over={dead:new Set()};draw();
   const id=job,b=G.b;
-  setTimeout(()=>{if(id!==job)return;G.over.dead=deadSet(b,ownership(b,1500));showScore();},40);
+  setTimeout(()=>{if(id!==job)return;G.over.dead=deadSet(b,ownership(b,b.n>13?600:1500));showScore();},40);
 }
 function showScore(){
   const r=G.b.area(G.over.dead),diff=r.b-r.w-G.komi,win=(diff>0?1:2)===G.me;
@@ -801,7 +801,7 @@ function startReview(){
   if(!reviewOn||!G.result)return;
   const key=G.id+':'+G.log.join();if(key===reviewKey)return;
   cancelReview();reviewKey=key;const run=reviewRun;
-  const game={n:G.n,hc:G.hc,me:G.me,komi:G.komi,moves:G.log.slice()},sims=1200;
+  const game={n:G.n,hc:G.hc,me:G.me,komi:G.komi,moves:G.log.slice()},sims=G.n>13?400:1200;
   if(!game.moves.some((m,i)=>(i%2===0)===(game.me===(game.hc?2:1)))){$('report').innerHTML='<p>You made no moves, so there is nothing to review.</p>';return;}
   $('report').innerHTML='<p>Reviewing this game. It can take a few minutes on a long one.</p><progress max="1" value="0"></progress>';
   const progress=v=>{const bar=$('report').querySelector('progress');if(bar)bar.value=v;};
@@ -873,10 +873,10 @@ function draw(){
   const ink=getComputedStyle(document.documentElement).getPropertyValue('--ink');
   cx.strokeStyle=ink;cx.lineWidth=1;cx.fillStyle=ink;cx.font=`600 ${Math.max(9,gap*0.24)}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
   for(let i=0;i<b.n;i++){const a=pad+i*gap;cx.beginPath();cx.moveTo(pad,a);cx.lineTo(s-pad,a);cx.moveTo(a,pad);cx.lineTo(a,s-pad);cx.stroke();
-    cx.fillText('ABCDEFGHJKLMN'[i],a,s-pad*0.3);cx.fillText(b.n-i,pad*0.3,a);}
-  const stars=b.n===9?[3,7]:[4,10],mid=(b.n+1)/2;
+    cx.fillText('ABCDEFGHJKLMNOPQRST'[i],a,s-pad*0.3);cx.fillText(b.n-i,pad*(b.n>13?0.4:0.3),a);}
+  const stars=b.n===9?[3,7]:b.n===13?[4,10]:[4,10,16],mid=(b.n+1)/2;
   const dot=(x,y,rad,fill)=>{cx.beginPath();cx.arc(x,y,rad,0,7);cx.fillStyle=fill;cx.fill();};
-  for(const[x,y]of[[stars[0],stars[0]],[stars[0],stars[1]],[stars[1],stars[0]],[stars[1],stars[1]],[mid,mid]])dot(...xy(y*b.W+x),gap*0.08,ink);
+  for(const[x,y]of[...stars.flatMap(x=>stars.map(y=>[x,y])),[mid,mid]])dot(...xy(y*b.W+x),gap*0.08,ink);
   for(const p of b.pts){
     const[x,y]=xy(p),c=b.c[p];
     if(c){const g=cx.createRadialGradient(x-gap*.15,y-gap*.15,gap*.05,x,y,gap*.5);
@@ -896,7 +896,8 @@ function draw(){
   $('tip').textContent=G.over||G.ended?'':danger?'A red ring means that group is in atari: one move from being captured.':G.tutorial?practiceTip():G.mine<3?'Tap where two lines cross. Corners are a good place to start.':'';
   $('vary').textContent=G.branch?'Back to the game':'Try a variation';
   $('vary').setAttribute('aria-pressed',!!G.branch);
-  $('undo').disabled=!G.over&&G.hist.length<=(G.branch?G.branch.hist.length:0);$('score').disabled=!!G.branch;
+  const peek=G.over&&b.passes<2;$('undo').disabled=!peek&&(G.hist.length<=(G.branch?G.branch.hist.length:0)||!G.branch&&G.undos<1);
+  $('undo').textContent=G.branch?'Undo':G.undos>0?`Undo (${G.undos} left)`:'No undos left';$('score').disabled=!!G.branch;
   $('score').textContent=G.over?'Hide score':'Count score';$('score').setAttribute('aria-pressed',!!G.over);$('pass').disabled=!!G.over;
   if(G.ended){for(const id of['pass','undo','hint','vary','score','end'])$(id).disabled=true;}
   else{for(const id of['hint','vary'])$(id).disabled=false;$('end').disabled=false;}
@@ -908,7 +909,7 @@ cv.addEventListener('keydown',e=>{const W=G.b.W,mv={ArrowLeft:-1,ArrowRight:1,Ar
   if(mv){e.preventDefault();const q=(cursor||G.b.pts[(G.b.pts.length-1)/2])+(cursor?mv:0);if(G.b.c[q]!==3)cursor=q;draw();status(coord(G.b,cursor)+(G.b.c[cursor]?G.b.c[cursor]===1?' black':' white':' empty'));}
   else if((e.key==='Enter'||e.key===' ')&&cursor){e.preventDefault();human(cursor);}});
 $('pass').onclick=()=>{if(!G.over)human(0);};
-$('undo').onclick=()=>{if(G.ended)return;stop();if(G.over&&G.b.passes<2){G.over=null;next();return;}const s=G.hist.pop();if(!s){G.over=null;newGame();return;}restore(s);G.judge=null;say('<p>Move taken back.</p>',false,true);next();};
+$('undo').onclick=()=>{if(G.ended)return;const peek=G.over&&G.b.passes<2,free=peek||G.branch;if(!free&&G.undos<1)return;stop();if(peek){G.over=null;next();return;}if(!free)G.undos--;const s=G.hist.pop();if(!s){G.over=null;newGame();return;}restore(s);G.judge=null;say('<p>Move taken back.</p>',false,true);next();};
 $('hint').onclick=()=>{if(G.ended||G.over||(!G.branch&&G.b.toPlay!==G.me))return;if(G.pre&&G.pre.sims>=1200)showHint();else{G.hint='wait';say('<p>Looking…</p>');}};
 $('terr').onclick=e=>{showTerr=!showTerr;e.target.setAttribute('aria-pressed',showTerr);draw();};
 $('vary').onclick=()=>{stop();
@@ -924,6 +925,12 @@ $('score').onclick=()=>{
 $('retry').onclick=()=>{const w=G.worst;if(!w||G.ended)return;stop();restore(w.snap);G.hist=G.hist.slice(0,w.snap.h);G.worst=null;G.judge=null;G.over=null;
   say(`<p><b>Second chance.</b> Last time you played ${coord(w.snap.b,w.move)}. Find something better, then check with Hint.</p>`);next();};
 $('new').onclick=newGame;
+$('size').onchange=()=>{
+  const finished=G.ended||(G.branch?G.branch.snap.b:G.b).passes>=2,played=G.mine>0;
+  if(!finished){G.result=null;saveGame();}
+  newGame();
+  if(played&&!finished)say('<p><b>Board changed.</b> Your previous game ended. It does not count as a win or a loss.</p>',true,true);
+};
 /* resigning: two presses, so a stray tap cannot throw a game away */
 let ending=0;
 function disarm(){clearTimeout(ending);ending=0;$('end').textContent='End game';}
@@ -1024,7 +1031,7 @@ const STEPS=[
  ['Capturing','<p>Black fills the last space, so the white stone is captured and removed. Connected stones share liberties and are captured together.</p>'+diagram(['.....','..x..','.x.x.','..x..','.....'],'The white stone has been removed')],
  ['Staying alive','<p>A group with two separate eyes (empty spaces inside it) can never be captured. The red circles mark Black\'s two eyes.</p>'+diagram(['.....','.....','xxxxx','x*x*x','xxxxx'],'A black group with two eyes')],
  ['Winning','<p>When both players pass, the game counts your living stones plus your territory. White gets bonus points (komi) for going second.</p>'+diagram(['..xo.','..xo.','..xo.','..xo.','..xo.'],'Black controls the left side, White the right')],
- ['The buttons','<ul><li><b>Hint:</b> suggests moves.</li><li><b>Pass:</b> skip your turn. Your opponent may use it.</li><li><b>Undo:</b> take back a move.</li><li><b>Show territory:</b> who is likely to own each area.</li><li><b>Try a variation:</b> test an idea, then return.</li><li><b>Count score:</b> see the score, press again to hide it.</li><li><b>End game:</b> give up. It counts as a loss.</li></ul><p>Reopen this guide any time with <b>How to play</b>.</p>'],
+ ['The buttons','<ul><li><b>Hint:</b> suggests moves.</li><li><b>Pass:</b> skip your turn. Your opponent may use it.</li><li><b>Undo:</b> take back a move, up to three times a game.</li><li><b>Show territory:</b> who is likely to own each area.</li><li><b>Try a variation:</b> test an idea, then return.</li><li><b>Count score:</b> see the score, press again to hide it.</li><li><b>End game:</b> give up. It counts as a loss.</li></ul><p>Reopen this guide any time with <b>How to play</b>.</p>'],
  ['Want to try it?','<p>The tutorial is five quick moves on a small board, then an easy practice game.</p><button type="button" class="main" id="tstart">Start tutorial</button>']
 ];
 /* ---- tutorial: one idea per screen, the player makes the move ---- */
