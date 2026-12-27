@@ -81,6 +81,27 @@ body.big #bgs,body.big #vols{display:none}
 #volume{flex:1;min-width:0;max-width:280px;height:38px;accent-color:var(--accent)}
 #board{border-radius:6px}
 dialog svg,#report svg{background-image:repeating-linear-gradient(90deg,transparent 0 9px,rgb(150 88 38/.14) 9px 14px,transparent 14px 23px,rgb(255 221 165/.22) 23px 31px)}
+/* computer only (mouse or trackpad): bigger board, stone preview, side buttons in full screen */
+#ghost{position:absolute;border-radius:50%;pointer-events:none;opacity:.5;z-index:1}
+body.pc #play{position:relative}
+@media(min-width:761px){
+  body.pc main,body.pc footer{max-width:1500px!important}
+  body.pc main{grid-template-columns:minmax(0,max(380px,calc(100vh - 190px))) minmax(300px,460px);justify-content:center}
+  /* one line above the board so it can be tall and still leave the buttons in view */
+  body.pc:not(.big) #play{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  body.pc:not(.big) #status{grid-area:1/1;align-self:center}
+  body.pc:not(.big) #caps{grid-area:1/2}
+  body.pc:not(.big) #tip{grid-area:2/1/auto/-1;margin:0}
+  body.pc:not(.big) #board,body.pc:not(.big) #controls{grid-column:1/-1}
+}
+@media(min-width:600px){
+  body.pc.big #play{position:fixed;grid-template-columns:auto auto;justify-content:center;column-gap:20px}
+  body.pc.big #status{grid-column:1/-1;font-size:32px;line-height:1.25}
+  body.pc.big #caps{grid-column:1/-1;justify-self:center!important;font-size:19px;padding:3px 18px}
+  body.pc.big #board{grid-column:1;width:max(240px,min(calc(100vh - 140px),calc(100vw - 260px)));width:max(240px,min(calc(100dvh - 140px),calc(100vw - 260px)))}
+  body.pc.big #controls{grid-column:2;flex-direction:column;align-items:stretch;align-self:center;width:200px}
+  body.pc.big #controls button{font-size:15px;min-height:46px}
+}
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <radialGradient id="stone-b" cx=".42" cy=".38" r=".62"><stop offset="0" stop-color="#3d3d40"/><stop offset=".45" stop-color="#272729"/><stop offset="1" stop-color="#121213"/></radialGradient>
@@ -94,7 +115,7 @@ dialog svg,#report svg{background-image:repeating-linear-gradient(90deg,transpar
   <div id="status" role="status" aria-live="polite"></div><p id="tip" class="mute"></p>
   <span class="badge" id="caps" style="justify-self:start"></span>
   <canvas id="board" tabindex="0" aria-label="Go board. Tap to place a stone, or use arrow keys and Enter."></canvas>
-  <div class="row">
+  <div class="row" id="controls">
     <button id="pass">Pass</button><button id="undo">Undo</button><button id="hint" class="main">Hint</button>
     <button id="terr" aria-pressed="false">Show territory</button><button id="vary">Try a variation</button><button id="score">Count score</button><button id="end">End game</button><button id="full" aria-pressed="false">Full screen board</button><button id="chance" aria-pressed="false">Winning chance: off</button>
   </div>
@@ -155,7 +176,7 @@ dialog svg,#report svg{background-image:repeating-linear-gradient(90deg,transpar
   </div>
 </dialog>
 <div id="def" class="panel" role="status" hidden><p></p><button id="defclose">Got it</button></div>
-<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 5 · December 2026</footer>
+<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 6 · December 2026</footer>
 <script id="engine">
 /* Go engine: Chinese rules, Monte Carlo tree search with RAVE. Runs in page, worker and Node. */
 const EMPTY=0,BLACK=1,WHITE=2,EDGE=3,PASS=0;
@@ -930,7 +951,7 @@ function draw(){
   $('score').textContent=G.over?'Hide score':'Count score';$('score').setAttribute('aria-pressed',!!G.over);$('pass').disabled=!!G.over;
   if(G.ended){for(const id of['pass','undo','hint','vary','score','end'])$(id).disabled=true;}
   else{for(const id of['hint','vary'])$(id).disabled=false;$('end').disabled=false;}
-  graph();memoryPanel();askButton();
+  graph();memoryPanel();askButton();preview();
   if(G.ended)$('retry').hidden=true;
 }
 cv.addEventListener('click',e=>{const{pad,gap}=geom(),r=cv.getBoundingClientRect();const x=Math.round((e.clientX-r.left-pad)/gap)+1,y=Math.round((e.clientY-r.top-pad)/gap)+1;if(x>=1&&y>=1&&x<=G.n&&y<=G.n)human(y*G.b.W+x);});
@@ -1033,6 +1054,32 @@ $('volume').value=volume;volumeText();
 $('volume').oninput=()=>{volume=+$('volume').value;try{localStorage.setItem('sensei-volume',volume);}catch(e){}volumeText();};
 $('volume').onchange=click;
 $('volbtn').onclick=()=>{const open=$('vols').hidden;$('vols').hidden=!open;$('volbtn').setAttribute('aria-expanded',open);};
+/* ---- computer extras; a phone or tablet keeps the touch layout ---- */
+const PC=matchMedia('(hover:hover) and (pointer:fine)').matches;
+let mouse=null;const ghostStone=document.createElement('div');ghostStone.id='ghost';ghostStone.hidden=true;
+function preview(){
+  ghostStone.hidden=true;
+  if(!PC||!mouse||!G||G.ended||G.over)return;
+  const b=G.b,col=b.toPlay;if(!G.branch&&col!==G.me)return;
+  const{pad,gap,xy}=geom(),r=cv.getBoundingClientRect(),x=Math.round((mouse[0]-r.left-pad)/gap)+1,y=Math.round((mouse[1]-r.top-pad)/gap)+1;
+  if(x<1||y<1||x>G.n||y>G.n)return;
+  const p=y*b.W+x;if(b.c[p]||!b.isLegal(p,col)||repeats(b,p,col))return;
+  const[px,py]=xy(p),d=gap*0.94;
+  Object.assign(ghostStone.style,{width:d+'px',height:d+'px',left:cv.offsetLeft+px-d/2+'px',top:cv.offsetTop+py-d/2+'px',
+    background:col===1?'radial-gradient(circle at 40% 36%,#3d3d40,#121213 72%)':'radial-gradient(circle at 40% 36%,#fff,#d2cec4 80%)'});
+  ghostStone.hidden=false;
+}
+if(PC){
+  document.body.classList.add('pc');$('play').append(ghostStone);
+  for(const id of['coach','review','focus','habits'])$(id).closest('details').open=true;
+  /* on a wide screen the title and its buttons sit above the right-hand column */
+  const wide=matchMedia('(min-width:761px)'),top=[$('play').firstElementChild,$('bgs'),$('vols')],side=$('play').nextElementSibling;
+  const arrange=()=>{(wide.matches?side:$('play')).prepend(...top);if(G)draw();};
+  wide.addEventListener('change',arrange);arrange();
+  cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;mouse=[e.clientX,e.clientY];preview();});
+  cv.addEventListener('pointerleave',()=>{mouse=null;preview();});
+  addEventListener('scroll',()=>{mouse=null;preview();},true);
+}
 /* ---- help for new players ---- */
 const TERMS=[
  ['Atari','atari','A group with only one liberty left. It can be captured on the next move.'],
