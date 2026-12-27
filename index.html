@@ -69,7 +69,8 @@ dialog .tap{cursor:pointer;outline:none}dialog .tap:focus-visible{stroke:var(--a
 #ask{width:100%;margin:8px 0}
 :root[data-bg="black"]{--bg:#000000;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
 :root[data-bg="white"]{--bg:#ffffff;--panel:#ffffff;--fg:#09090b;--mute:#63636b;--line:#e4e4e7;--soft:#f4f4f5;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d9ab62;--ink:#3a2a12;color-scheme:light}
-:root[data-bg="gray"]{--bg:#c9c9ce;--panel:#f4f4f5;--fg:#09090b;--mute:#45454d;--line:#b4b4bb;--soft:#e4e4e7;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d9ab62;--ink:#3a2a12;color-scheme:light}
+:root[data-bg="gray"]{--bg:#4b4b52;--panel:#3a3a41;--fg:#fafafa;--mute:#dcdce0;--line:#64646d;--soft:#64646d;--accent:#fafafa;--on:#18181b;--ring:#d4d4d8;--warn:#fecaca;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
+:root[data-bg="forest"]{--bg:#102a1c;--panel:#173826;--fg:#fafafa;--mute:#b3cbbb;--line:#2c543c;--soft:#2c543c;--accent:#fafafa;--on:#18181b;--ring:#d4d4d8;--warn:#fca5a5;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
 :root[data-bg="sage"]{--bg:#c9d6c4;--panel:#f3f7f1;--fg:#09090b;--mute:#404a3d;--line:#b3c2ad;--soft:#e2eadf;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d9ab62;--ink:#3a2a12;color-scheme:light}
 :root[data-bg="navy"]{--bg:#0e1a2e;--panel:#16253f;--fg:#fafafa;--mute:#aab6cc;--line:#2b3d5e;--soft:#2b3d5e;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
 .swatch{display:inline-flex;align-items:center;gap:6px}
@@ -954,7 +955,7 @@ $('focus').onchange=()=>{$('lesson').textContent=FOCUS[+$('focus').value][1];$('
 $('lesson').textContent=FOCUS[0][1];
 $('level').onchange=()=>{G.level=+$('level').value;};
 /* ---- background color; "Auto" follows the device's light or dark setting ---- */
-const BACKGROUNDS=[['auto','Auto','linear-gradient(90deg,#fff 50%,#000 50%)'],['black','Black','#000'],['white','White','#fff'],['gray','Gray','#c9c9ce'],['sage','Sage green','#c9d6c4'],['navy','Navy','#0e1a2e']];
+const BACKGROUNDS=[['auto','Auto','linear-gradient(90deg,#fff 50%,#000 50%)'],['black','Black','#000'],['white','White','#fff'],['gray','Gray','#4b4b52'],['sage','Sage green','#c9d6c4'],['forest','Forest green','#102a1c'],['navy','Navy','#0e1a2e']];
 let background='auto';try{background=localStorage.getItem('sensei-bg')||'auto';}catch(e){}
 function paint(){
   if(!BACKGROUNDS.some(b=>b[0]===background))background='auto';
