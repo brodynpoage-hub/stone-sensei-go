@@ -104,10 +104,10 @@ body.big #bgs{display:none}
     <p class="mute">New to Go? Try 9×9, Gentle, with a 4 stone handicap (a head start).</p>
   </div>
   <details class="panel" id="coachpanel"><summary>Coach</summary><button id="coachon" aria-pressed="false">Coach: off</button><button id="ask" class="main" hidden>Ask for advice (3 left)</button><div id="coach" aria-live="polite"></div><button id="retry" hidden>Replay my costliest move</button></details>
-  <div class="panel">
-    <div class="row" style="justify-content:space-between"><h2>Game review</h2><button id="review" aria-pressed="false">Game review: off</button></div>
+  <details class="panel">
+    <summary>Game review</summary><button id="review" aria-pressed="false">Game review: off</button>
     <div id="report" aria-live="polite"></div>
-  </div>
+  </details>
   <details class="panel">
     <summary>Practice a strategy</summary>
     <select id="focus" aria-label="Strategy to practice" style="width:100%"></select>
