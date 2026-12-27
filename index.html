@@ -979,12 +979,14 @@ $('score').onclick=()=>{
 $('retry').onclick=()=>{const w=G.worst;if(!w||G.ended)return;stop();restore(w.snap);G.hist=G.hist.slice(0,w.snap.h);G.worst=null;G.judge=null;G.over=null;
   say(`<p><b>Second chance.</b> Last time you played ${coord(w.snap.b,w.move)}. Find something better, then check with Hint.</p>`);next();};
 $('new').onclick=newGame;
-$('size').onchange=()=>{
+function setupChanged(what){
   const finished=G.ended||(G.branch?G.branch.snap.b:G.b).passes>=2,played=G.mine>0;
   if(!finished){G.result=null;saveGame();}
   newGame();
-  if(played&&!finished)say('<p><b>Board changed.</b> Your previous game ended. It does not count as a win or a loss.</p>',true,true);
+  if(played&&!finished)say('<p><b>'+what+' changed.</b> Your previous game ended. It does not count as a win or a loss.</p>',true,true);
 };
+$('size').onchange=()=>setupChanged('Board');
+$('hc').onchange=()=>setupChanged('Handicap');
 /* resigning: two presses, so a stray tap cannot throw a game away */
 let ending=0;
 function disarm(){clearTimeout(ending);ending=0;$('end').textContent='End game';}
