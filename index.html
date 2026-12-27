@@ -18,9 +18,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* shadcn-style: zinc neutrals, 1px borders, soft radius. Board left, cards right; stacks on phones */
-:root{--bg:#fafafa;--panel:#fff;--fg:#09090b;--mute:#63636b;--line:#e4e4e7;--soft:#f4f4f5;--accent:#18181b;--on:#fafafa;--ring:#71717a;--warn:#b91c1c;--wood:#d9ab62;--ink:#3a2a12}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#09090b;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#09090b;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
+:root{--bg:#fafafa;--panel:#fff;--fg:#09090b;--mute:#63636b;--line:#e4e4e7;--soft:#f4f4f5;--accent:#18181b;--on:#fafafa;--ring:#71717a;--warn:#b91c1c;--wood:#d8a466;--ink:#2e2012}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#09090b;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#d8a466;--ink:#2e2012;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#09090b;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#d8a466;--ink:#2e2012;color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:14px/1.55 Inter,system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
 main{max-width:1060px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
@@ -68,21 +68,29 @@ dialog .tap{cursor:pointer;outline:none}dialog .tap:focus-visible{stroke:var(--a
 .nochance .pc{display:none}
 #ask{width:100%;margin:8px 0}
 details[open]>summary{margin-bottom:10px}
-:root[data-bg="black"]{--bg:#000000;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
-:root[data-bg="white"]{--bg:#ffffff;--panel:#ffffff;--fg:#09090b;--mute:#63636b;--line:#e4e4e7;--soft:#f4f4f5;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d9ab62;--ink:#3a2a12;color-scheme:light}
-:root[data-bg="gray"]{--bg:#4b4b52;--panel:#3a3a41;--fg:#fafafa;--mute:#dcdce0;--line:#64646d;--soft:#64646d;--accent:#fafafa;--on:#18181b;--ring:#d4d4d8;--warn:#fecaca;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
-:root[data-bg="forest"]{--bg:#102a1c;--panel:#173826;--fg:#fafafa;--mute:#b3cbbb;--line:#2c543c;--soft:#2c543c;--accent:#fafafa;--on:#18181b;--ring:#d4d4d8;--warn:#fca5a5;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
-:root[data-bg="sage"]{--bg:#c9d6c4;--panel:#f3f7f1;--fg:#09090b;--mute:#404a3d;--line:#b3c2ad;--soft:#e2eadf;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d9ab62;--ink:#3a2a12;color-scheme:light}
-:root[data-bg="navy"]{--bg:#0e1a2e;--panel:#16253f;--fg:#fafafa;--mute:#aab6cc;--line:#2b3d5e;--soft:#2b3d5e;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
+:root[data-bg="black"]{--bg:#000000;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#d8a466;--ink:#2e2012;color-scheme:dark}
+:root[data-bg="white"]{--bg:#ffffff;--panel:#ffffff;--fg:#09090b;--mute:#63636b;--line:#e4e4e7;--soft:#f4f4f5;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d8a466;--ink:#2e2012;color-scheme:light}
+:root[data-bg="gray"]{--bg:#4b4b52;--panel:#3a3a41;--fg:#fafafa;--mute:#dcdce0;--line:#64646d;--soft:#64646d;--accent:#fafafa;--on:#18181b;--ring:#d4d4d8;--warn:#fecaca;--wood:#d8a466;--ink:#2e2012;color-scheme:dark}
+:root[data-bg="forest"]{--bg:#102a1c;--panel:#173826;--fg:#fafafa;--mute:#b3cbbb;--line:#2c543c;--soft:#2c543c;--accent:#fafafa;--on:#18181b;--ring:#d4d4d8;--warn:#fca5a5;--wood:#d8a466;--ink:#2e2012;color-scheme:dark}
+:root[data-bg="sage"]{--bg:#c9d6c4;--panel:#f3f7f1;--fg:#09090b;--mute:#404a3d;--line:#b3c2ad;--soft:#e2eadf;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d8a466;--ink:#2e2012;color-scheme:light}
+:root[data-bg="navy"]{--bg:#0e1a2e;--panel:#16253f;--fg:#fafafa;--mute:#aab6cc;--line:#2b3d5e;--soft:#2b3d5e;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#d8a466;--ink:#2e2012;color-scheme:dark}
 .swatch{display:inline-flex;align-items:center;gap:6px}
 .swatch i{width:14px;height:14px;border-radius:50%;border:1px solid var(--ring)}
 .swatch[aria-checked="true"]{background:var(--soft);border-color:var(--fg)}
-body.big #bgs{display:none}
+body.big #bgs,body.big #vols{display:none}
+#volume{flex:1;min-width:0;max-width:280px;height:38px;accent-color:var(--accent)}
+#board{border-radius:6px}
+dialog svg,#report svg{background-image:repeating-linear-gradient(90deg,transparent 0 9px,rgb(150 88 38/.14) 9px 14px,transparent 14px 23px,rgb(255 221 165/.22) 23px 31px)}
 </style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<radialGradient id="stone-b" cx=".34" cy=".3" r=".75"><stop offset="0" stop-color="#5a5a5e"/><stop offset=".4" stop-color="#232325"/><stop offset="1" stop-color="#0a0a0b"/></radialGradient>
+<radialGradient id="stone-w" cx=".34" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".65" stop-color="#f6f5f1"/><stop offset="1" stop-color="#d5d2ca"/></radialGradient>
+</defs></svg>
 <main>
 <div class="col" id="play">
-  <div class="row" style="justify-content:space-between"><h1>Stone Sensei <span lang="zh">围棋</span></h1><span class="row"><button id="bgbtn" aria-expanded="false" aria-controls="bgs">Background</button><button id="help">How to play</button></span></div>
+  <div class="row" style="justify-content:space-between"><h1>Stone Sensei <span lang="zh">围棋</span></h1><span class="row"><button id="bgbtn" aria-expanded="false" aria-controls="bgs">Background</button><button id="volbtn" aria-expanded="false" aria-controls="vols">Volume</button><button id="help">How to play</button></span></div>
   <div class="row" id="bgs" role="radiogroup" aria-label="Background color" hidden></div>
+  <div class="row" id="vols" hidden><input type="range" id="volume" min="0" max="100" step="5" aria-label="Stone click volume"><span id="volnote" class="mute"></span></div>
   <div id="status" role="status" aria-live="polite"></div><p id="tip" class="mute"></p>
   <span class="badge" id="caps" style="justify-self:start"></span>
   <canvas id="board" tabindex="0" aria-label="Go board. Tap to place a stone, or use arrow keys and Enter."></canvas>
@@ -147,7 +155,7 @@ body.big #bgs{display:none}
   </div>
 </dialog>
 <div id="def" class="panel" role="status" hidden><p></p><button id="defclose">Got it</button></div>
-<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 4 · December 2026</footer>
+<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 5 · December 2026</footer>
 <script id="engine">
 /* Go engine: Chinese rules, Monte Carlo tree search with RAVE. Runs in page, worker and Node. */
 const EMPTY=0,BLACK=1,WHITE=2,EDGE=3,PASS=0;
@@ -671,7 +679,7 @@ function human(p){
       if(useGames&&!G.tutorial&&model&&model.turns>=MIN_TURNS){const c=b.pts.filter(q=>b.isLegal(q,col)&&!b.isEye(q,col)),pr=predict(model,b,col,c);
         const top=c.map((q,i)=>[pr[i],q]).sort((x,y)=>y[0]-x[0]).slice(0,3);G.guess++;if(top.some(t=>t[1]===p))G.guessed++;}}
   }else G.hist.push(snapshot());
-  place(p,col);next();
+  if(p)click();place(p,col);next();
 }
 function drill(b,p,col){
   const f=FOCUS[+$('focus').value];if(!f[2])return;
@@ -778,7 +786,7 @@ try{reviewOn=localStorage.getItem('sensei-review')==='on';}catch(e){}
 function mini(n,f){
   const at=i=>[(i%n)*20+12,((i/n)|0)*20+12],W=n+2,idx=p=>(((p/W)|0)-1)*n+(p%W)-1,end=(n-1)*20+12;
   let s='';for(let i=0;i<n;i++){const a=i*20+12;s+=`<path d="M12 ${a}H${end}M${a} 12V${end}" stroke="var(--ink)" stroke-width=".7"/>`;}
-  f.cells.forEach((c,i)=>{if(c===1||c===2){const[x,y]=at(i);s+=`<circle cx="${x}" cy="${y}" r="9" fill="${c===1?'#111':'#f4f2ea'}"/>`;}});
+  f.cells.forEach((c,i)=>{if(c===1||c===2){const[x,y]=at(i);s+=`<circle cx="${x}" cy="${y}" r="9" fill="url(#${c===1?'stone-b':'stone-w'})"/>`;}});
   if(f.move){const[x,y]=at(idx(f.move));s+=`<path d="M${x-6} ${y-6}l12 12M${x+6} ${y-6}l-12 12" stroke="#c0271a" stroke-width="3"/>`;}
   if(f.best){const[x,y]=at(idx(f.best));s+=`<circle cx="${x}" cy="${y}" r="8" fill="none" stroke="#0d5c46" stroke-width="3.5"/>`;}
   return`<svg viewBox="0 0 ${end+12} ${end+12}" role="img" aria-label="Position with your move and the suggested move">${s}</svg>`;
@@ -869,9 +877,30 @@ function askButton(){
 
 const cv=$('board'),cx=cv.getContext('2d');
 function geom(){const s=cv.clientWidth,pad=s/(G.n+1)*0.95,gap=(s-2*pad)/(G.n-1);return{s,pad,gap,xy:p=>[pad+(p%G.b.W-1)*gap,pad+(((p/G.b.W)|0)-1)*gap]};}
+let grain=null;
+/* a plank of light wood with vertical grain; the same pattern every time, drawn once per size */
+function wood(size){
+  if(grain&&grain.width===size)return grain;
+  grain=document.createElement('canvas');grain.width=grain.height=size;
+  const g=grain.getContext('2d');let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  g.fillStyle='#d8a466';g.fillRect(0,0,size,size);
+  for(let x=0;x<size;){const w=size*(0.015+rnd()*0.07);g.fillStyle=rnd()<0.5?`rgba(255,221,165,${0.05+rnd()*0.13})`:`rgba(150,88,38,${0.03+rnd()*0.09})`;g.fillRect(x,0,w,size);x+=w;}
+  for(let i=0;i<150;i++){const x=rnd()*size,bend=(rnd()-0.5)*size*0.012;
+    g.strokeStyle=`rgba(125,70,28,${0.05+rnd()*0.15})`;g.lineWidth=size*(0.0006+rnd()*0.0022);
+    g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+bend,size*0.33,x-bend,size*0.66,x+bend*0.5,size);g.stroke();}
+  return grain;
+}
+/* glossy black and soft white stones that cast a small shadow */
+function stone(x,y,rad,black,px){
+  cx.save();cx.shadowColor='rgba(60,32,8,.45)';cx.shadowBlur=rad*0.28*px;cx.shadowOffsetX=rad*0.08*px;cx.shadowOffsetY=rad*0.18*px;
+  const g=cx.createRadialGradient(x-rad*0.35,y-rad*0.4,rad*0.05,x,y,rad*1.05);
+  if(black){g.addColorStop(0,'#5a5a5e');g.addColorStop(0.35,'#232325');g.addColorStop(1,'#0a0a0b');}
+  else{g.addColorStop(0,'#ffffff');g.addColorStop(0.65,'#f6f5f1');g.addColorStop(1,'#d5d2ca');}
+  cx.fillStyle=g;cx.beginPath();cx.arc(x,y,rad,0,7);cx.fill();cx.restore();
+}
 function draw(){
   const b=G.b,{s,pad,gap,xy}=geom(),r=window.devicePixelRatio||1;cv.width=cv.height=s*r;cx.setTransform(r,0,0,r,0,0);
-  const ink=getComputedStyle(document.documentElement).getPropertyValue('--ink');
+  const ink='#2e2012';cx.drawImage(wood(cv.width),0,0,s,s);
   cx.strokeStyle=ink;cx.lineWidth=1;cx.fillStyle=ink;cx.font=`600 ${Math.max(9,gap*0.24)}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';
   for(let i=0;i<b.n;i++){const a=pad+i*gap;cx.beginPath();cx.moveTo(pad,a);cx.lineTo(s-pad,a);cx.moveTo(a,pad);cx.lineTo(a,s-pad);cx.stroke();
     cx.fillText('ABCDEFGHJKLMNOPQRST'[i],a,s-pad*0.3);cx.fillText(b.n-i,pad*(b.n>13?0.4:0.3),a);}
@@ -880,9 +909,8 @@ function draw(){
   for(const[x,y]of[...stars.flatMap(x=>stars.map(y=>[x,y])),[mid,mid]])dot(...xy(y*b.W+x),gap*0.08,ink);
   for(const p of b.pts){
     const[x,y]=xy(p),c=b.c[p];
-    if(c){const g=cx.createRadialGradient(x-gap*.15,y-gap*.15,gap*.05,x,y,gap*.5);
-      if(c===1){g.addColorStop(0,'#666');g.addColorStop(1,'#0b0b0b');}else{g.addColorStop(0,'#fff');g.addColorStop(1,'#cfcbc0');}
-      cx.globalAlpha=G.over&&G.over.dead.has(p)?0.45:1;dot(x,y,gap*0.46,g);cx.globalAlpha=1;
+    if(c){
+      cx.globalAlpha=G.over&&G.over.dead.has(p)?0.45:1;stone(x,y,gap*0.47,c===1,r);cx.globalAlpha=1;
       if(G.over&&G.over.dead.has(p)){cx.strokeStyle='#c0392b';cx.lineWidth=2;cx.beginPath();const k=gap*.2;cx.moveTo(x-k,y-k);cx.lineTo(x+k,y+k);cx.moveTo(x+k,y-k);cx.lineTo(x-k,y+k);cx.stroke();}
       if(p===b.last){cx.strokeStyle=c===1?'#fff':'#111';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,gap*.22,0,7);cx.stroke();}
       if(!G.over&&b.inAtari(b.head[p])){cx.strokeStyle='#d62f14';cx.lineWidth=2.5;cx.beginPath();cx.arc(x,y,gap*.47,0,7);cx.stroke();}
@@ -975,6 +1003,28 @@ for(const[id,name,color]of BACKGROUNDS){const b=document.createElement('button')
   b.onclick=()=>{background=id;try{localStorage.setItem('sensei-bg',id);}catch(e){}paint();};$('bgs').append(b);}
 $('bgbtn').onclick=()=>{const open=$('bgs').hidden;$('bgs').hidden=!open;$('bgbtn').setAttribute('aria-expanded',open);};
 paint();
+/* ---- stone click, made in the browser so it works offline ---- */
+let volume=70,audio=null;try{const v=localStorage.getItem('sensei-volume');if(v!==null&&+v>=0&&+v<=100)volume=+v;}catch(e){}
+function click(){
+  if(!volume)return;
+  try{
+    audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume().catch(()=>{});
+    const t=audio.currentTime,level=(volume/100)**2,out=audio.createGain();out.gain.value=level;out.connect(audio.destination);
+    /* the sharp tap of stone on wood: a few milliseconds of filtered noise */
+    const len=Math.floor(audio.sampleRate*0.03),buf=audio.createBuffer(1,len,audio.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(len*0.12));
+    const tap=audio.createBufferSource(),band=audio.createBiquadFilter();tap.buffer=buf;band.type='bandpass';band.frequency.value=2600;band.Q.value=1.2;
+    const loud=audio.createGain();loud.gain.value=1.1;tap.connect(band).connect(loud).connect(out);tap.start(t);
+    /* the body of the board ringing briefly underneath */
+    for(const[f,g,dur]of[[820,0.35,0.07],[310,0.3,0.09]]){const o=audio.createOscillator(),e=audio.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*0.7,t+dur);
+      e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(e).connect(out);o.start(t);o.stop(t+dur);}
+  }catch(e){}
+}
+const volumeText=()=>{$('volnote').textContent=volume?volume+'%':'Muted';};
+$('volume').value=volume;volumeText();
+$('volume').oninput=()=>{volume=+$('volume').value;try{localStorage.setItem('sensei-volume',volume);}catch(e){}volumeText();};
+$('volume').onchange=click;
+$('volbtn').onclick=()=>{const open=$('vols').hidden;$('vols').hidden=!open;$('volbtn').setAttribute('aria-expanded',open);};
 /* ---- help for new players ---- */
 const TERMS=[
  ['Atari','atari','A group with only one liberty left. It can be captured on the next move.'],
@@ -1022,7 +1072,7 @@ function diagram(rows,label){
   const n=rows.length;let s='';
   for(let i=0;i<n;i++){const a=20+i*30;s+=`<path d="M20 ${a}H${20+(n-1)*30}M${a} 20V${20+(n-1)*30}" stroke="var(--ink)"/>`;}
   rows.forEach((r,y)=>[...r].forEach((c,x)=>{const cx=20+x*30,cy=20+y*30;
-    if(c==='x'||c==='o')s+=`<circle cx="${cx}" cy="${cy}" r="13" fill="${c==='x'?'#111':'#f4f2ea'}"/>`;
+    if(c==='x'||c==='o')s+=`<circle cx="${cx}" cy="${cy}" r="13" fill="url(#${c==='x'?'stone-b':'stone-w'})"/>`;
     if(c==='*')s+=`<circle cx="${cx}" cy="${cy}" r="8" fill="none" stroke="#c0271a" stroke-width="3.5"/>`;}));
   return`<svg viewBox="0 0 ${40+(n-1)*30} ${40+(n-1)*30}" role="img" aria-label="${label}">${s}</svg>`;
 }
@@ -1060,7 +1110,7 @@ function showLesson(){
   $('gback').disabled=false;$('gnext').textContent=end?'Start practice game':'Next';$('gnext').disabled=!end&&!solved;$('gnext').classList.add('main');$('def').hidden=true;
 }
 function lessonTap(t){
-  if(t.dataset.ok==='1')solved=true;else missed=true;
+  if(t.dataset.ok==='1'){solved=true;click();}else missed=true;
   showLesson();if(solved)$('gnext').focus();
 }
 function goLesson(i){lesson=i;solved=missed=false;showLesson();}
