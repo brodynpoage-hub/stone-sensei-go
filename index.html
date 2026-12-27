@@ -1005,19 +1005,27 @@ $('bgbtn').onclick=()=>{const open=$('bgs').hidden;$('bgs').hidden=!open;$('bgbt
 paint();
 /* ---- stone click, made in the browser so it works offline ---- */
 let volume=70,audio=null;try{const v=localStorage.getItem('sensei-volume');if(v!==null&&+v>=0&&+v<=100)volume=+v;}catch(e){}
+/* stone clacking on a board: very short bursts of filtered noise, with no ringing tone (that sounds like bamboo) */
+function stoneSound(ctx,out,t){
+  const burst=(when,type,freq,q,decay,gain)=>{
+    const sr=ctx.sampleRate,len=Math.ceil(sr*decay*7),buf=ctx.createBuffer(1,len,sr),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(sr*decay));
+    const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+    src.buffer=buf;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.value=gain;
+    src.connect(f).connect(g).connect(out);src.start(when);
+  };
+  burst(t,'highpass',2600,0.7,0.0012,0.75);        /* the hard edge of the impact */
+  burst(t,'bandpass',3800,5,0.0035,1.3);           /* the body of the stone */
+  burst(t,'bandpass',6500,6,0.0025,0.9);           /* brightness */
+  burst(t,'lowpass',700,0.8,0.006,0.55);           /* the board underneath */
+  burst(t+0.011,'bandpass',4400,4,0.0018,0.45);    /* the stone settling */
+}
 function click(){
   if(!volume)return;
   try{
     audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume().catch(()=>{});
     const t=audio.currentTime,level=(volume/100)**2,out=audio.createGain();out.gain.value=level;out.connect(audio.destination);
-    /* the sharp tap of stone on wood: a few milliseconds of filtered noise */
-    const len=Math.floor(audio.sampleRate*0.03),buf=audio.createBuffer(1,len,audio.sampleRate),d=buf.getChannelData(0);
-    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(len*0.12));
-    const tap=audio.createBufferSource(),band=audio.createBiquadFilter();tap.buffer=buf;band.type='bandpass';band.frequency.value=2600;band.Q.value=1.2;
-    const loud=audio.createGain();loud.gain.value=1.1;tap.connect(band).connect(loud).connect(out);tap.start(t);
-    /* the body of the board ringing briefly underneath */
-    for(const[f,g,dur]of[[820,0.35,0.07],[310,0.3,0.09]]){const o=audio.createOscillator(),e=audio.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*0.7,t+dur);
-      e.gain.setValueAtTime(g,t);e.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(e).connect(out);o.start(t);o.stop(t+dur);}
+    stoneSound(audio,out,t);
   }catch(e){}
 }
 const volumeText=()=>{$('volnote').textContent=volume?volume+'%':'Muted';};
