@@ -67,10 +67,20 @@ dialog svg.play{width:min(100%,260px)}
 dialog .tap{cursor:pointer;outline:none}dialog .tap:focus-visible{stroke:var(--accent);stroke-width:3}
 .nochance .pc{display:none}
 #ask{width:100%;margin:8px 0}
+:root[data-bg="black"]{--bg:#000000;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
+:root[data-bg="white"]{--bg:#ffffff;--panel:#ffffff;--fg:#09090b;--mute:#63636b;--line:#e4e4e7;--soft:#f4f4f5;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d9ab62;--ink:#3a2a12;color-scheme:light}
+:root[data-bg="gray"]{--bg:#c9c9ce;--panel:#f4f4f5;--fg:#09090b;--mute:#45454d;--line:#b4b4bb;--soft:#e4e4e7;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d9ab62;--ink:#3a2a12;color-scheme:light}
+:root[data-bg="sage"]{--bg:#c9d6c4;--panel:#f3f7f1;--fg:#09090b;--mute:#404a3d;--line:#b3c2ad;--soft:#e2eadf;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d9ab62;--ink:#3a2a12;color-scheme:light}
+:root[data-bg="navy"]{--bg:#0e1a2e;--panel:#16253f;--fg:#fafafa;--mute:#aab6cc;--line:#2b3d5e;--soft:#2b3d5e;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
+.swatch{display:inline-flex;align-items:center;gap:6px}
+.swatch i{width:14px;height:14px;border-radius:50%;border:1px solid var(--ring)}
+.swatch[aria-checked="true"]{background:var(--soft);border-color:var(--fg)}
+body.big #bgs{display:none}
 </style>
 <main>
 <div class="col" id="play">
-  <div class="row" style="justify-content:space-between"><h1>Stone Sensei <span lang="zh">围棋</span></h1><button id="help">How to play</button></div>
+  <div class="row" style="justify-content:space-between"><h1>Stone Sensei <span lang="zh">围棋</span></h1><span class="row"><button id="bgbtn" aria-expanded="false" aria-controls="bgs">Background</button><button id="help">How to play</button></span></div>
+  <div class="row" id="bgs" role="radiogroup" aria-label="Background color" hidden></div>
   <div id="status" role="status" aria-live="polite"></div><p id="tip" class="mute"></p>
   <span class="badge" id="caps" style="justify-self:start"></span>
   <canvas id="board" tabindex="0" aria-label="Go board. Tap to place a stone, or use arrow keys and Enter."></canvas>
@@ -943,6 +953,19 @@ FOCUS.forEach((f,i)=>$('focus').add(new Option(f[0],i)));
 $('focus').onchange=()=>{$('lesson').textContent=FOCUS[+$('focus').value][1];$('drill').textContent='';G.hits=G.tries=0;};
 $('lesson').textContent=FOCUS[0][1];
 $('level').onchange=()=>{G.level=+$('level').value;};
+/* ---- background color; "Auto" follows the device's light or dark setting ---- */
+const BACKGROUNDS=[['auto','Auto','linear-gradient(90deg,#fff 50%,#000 50%)'],['black','Black','#000'],['white','White','#fff'],['gray','Gray','#c9c9ce'],['sage','Sage green','#c9d6c4'],['navy','Navy','#0e1a2e']];
+let background='auto';try{background=localStorage.getItem('sensei-bg')||'auto';}catch(e){}
+function paint(){
+  if(!BACKGROUNDS.some(b=>b[0]===background))background='auto';
+  if(background==='auto')document.documentElement.removeAttribute('data-bg');else document.documentElement.setAttribute('data-bg',background);
+  for(const b of $('bgs').children)b.setAttribute('aria-checked',b.dataset.bg===background);
+  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+}
+for(const[id,name,color]of BACKGROUNDS){const b=document.createElement('button'),dot=document.createElement('i');b.type='button';b.className='swatch';b.setAttribute('role','radio');b.dataset.bg=id;dot.style.background=color;b.append(dot,name);
+  b.onclick=()=>{background=id;try{localStorage.setItem('sensei-bg',id);}catch(e){}paint();};$('bgs').append(b);}
+$('bgbtn').onclick=()=>{const open=$('bgs').hidden;$('bgs').hidden=!open;$('bgbtn').setAttribute('aria-expanded',open);};
+paint();
 /* ---- help for new players ---- */
 const TERMS=[
  ['Atari','atari','A group with only one liberty left. It can be captured on the next move.'],
