@@ -96,13 +96,15 @@ body.pc #play{position:relative}
   body.pc:not(.big) #play>#board,body.pc:not(.big) #play>#controls{order:2}
   body.pc:not(.big) #play>#ghost{flex:none}
 }
-@media(min-width:600px){
-  body.pc.big #play{position:fixed;grid-template-columns:minmax(0,1fr) auto minmax(200px,1fr);column-gap:16px;padding-right:20px!important}
+@media(min-width:800px){
+  body.pc.big #play{position:fixed;grid-template-columns:minmax(0,1fr) auto minmax(200px,1fr);column-gap:16px;padding-inline:20px!important}
   body.pc.big #status{grid-column:2;font-size:32px;line-height:1.25}
   body.pc.big #caps{grid-column:2;justify-self:center!important;font-size:19px;padding:3px 18px}
-  body.pc.big #board{grid-column:2;width:max(240px,min(calc(100vh - 140px),calc(100vw - 260px)));width:max(240px,min(calc(100dvh - 140px),calc(100vw - 260px)))}
-  body.pc.big #controls{grid-column:3;justify-self:end;flex-direction:column;align-items:stretch;align-self:center;width:200px}
-  body.pc.big #controls button{font-size:15px;min-height:46px}
+  body.pc.big #board{grid-column:2;width:max(240px,min(calc(100vh - 140px),calc(100vw - 500px)));width:max(240px,min(calc(100dvh - 140px),calc(100vw - 500px)))}
+  body.pc.big #controls{position:fixed;left:20px;right:20px;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:200px 200px;justify-content:space-between!important;pointer-events:none}
+  body.pc.big #controls button{grid-column:1;pointer-events:auto;font-size:15px;min-height:46px}
+  body.pc.big #controls #vary,body.pc.big #controls #score,body.pc.big #controls #end,body.pc.big #controls #full,body.pc.big #controls #chance{grid-column:2}
+  body.pc.big #controls #vary{grid-row:1}body.pc.big #controls #score{grid-row:2}body.pc.big #controls #end{grid-row:3}body.pc.big #controls #full{grid-row:4}
 }
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
