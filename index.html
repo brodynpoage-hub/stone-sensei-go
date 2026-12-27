@@ -82,6 +82,7 @@ body.big #bgs,body.big #vols{display:none}
 #board{border-radius:6px}
 dialog svg,#report svg{background-image:repeating-linear-gradient(90deg,transparent 0 9px,rgb(150 88 38/.14) 9px 14px,transparent 14px 23px,rgb(255 221 165/.22) 23px 31px)}
 /* computer only (mouse or trackpad): bigger board, stone preview, side buttons in full screen */
+body:not(.big) #go{display:none}
 #ghost{position:absolute;border-radius:50%;pointer-events:none;opacity:.5;z-index:1}
 body.pc #play{position:relative}
 @media(min-width:761px){
@@ -120,7 +121,7 @@ body.pc #play{position:relative}
   <span class="badge" id="caps" style="justify-self:start"></span>
   <canvas id="board" tabindex="0" aria-label="Go board. Tap to place a stone, or use arrow keys and Enter."></canvas>
   <div class="row" id="controls">
-    <button id="pass">Pass</button><button id="undo">Undo</button><button id="hint">Hint</button>
+    <button id="go" class="main" hidden>Start game</button><button id="pass">Pass</button><button id="undo">Undo</button><button id="hint">Hint</button>
     <button id="terr" aria-pressed="false">Show territory</button><button id="vary">Try a variation</button><button id="score">Count score</button><button id="end">End game</button><button id="full" aria-pressed="false">Full screen board</button><button id="chance" aria-pressed="false">Winning chance: off</button>
   </div>
 </div>
@@ -617,13 +618,14 @@ function describe(b,p,col){
   return why.join(' and ');
 }
 
-function newGame(){
+/* a new board waits for the Start game button unless start is true */
+function newGame(start){
   disarm();cancelReview();reviewPanel();stop();const n=+$('size').value,hc=+$('hc').value,pick=+$('color').value,b=setupBoard(n,hc);
   /* handicap stones are the player's head start, so a random draw with handicap gives Black */
   const me=pick||(hc||Math.random()<0.5?1:2);
-  G={undos:3,asks:3,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:Date.now(),log:[],result:null,guess:0,guessed:0,n,me,hc,b,komi:hc?0.5:7.5,level:+$('level').value,hist:[],seen:new Set([b.c.join('')]),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
+  G={waiting:start!==true,undos:3,asks:3,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:Date.now(),log:[],result:null,guess:0,guessed:0,n,me,hc,b,komi:hc?0.5:7.5,level:+$('level').value,hist:[],seen:new Set([b.c.join('')]),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
   cursor=null;$('coach').innerHTML=coachOn?WELCOME:COACH_OFF;
-  if(!pick)say(`<p><b>You play ${me===1?'Black':'White'}.</b> ${hc?'Handicap stones go to you, so Random gives you Black.':me===1?'You move first.':'The opponent moves first.'}</p>`,true,true);
+  if(!pick&&start===true)say(`<p><b>You play ${me===1?'Black':'White'}.</b> ${hc?'Handicap stones go to you, so Random gives you Black.':me===1?'You move first.':'The opponent moves first.'}</p>`,true,true);
   $('drill').textContent='';relearn();next();
 }
 function snapshot(){return{h:G.hist.length,log:G.log.length,guess:G.guess,guessed:G.guessed,b:G.b.clone(),seen:new Set(G.seen),graph:G.graph.slice(),mine:G.mine,hits:G.hits,tries:G.tries};}
@@ -631,6 +633,7 @@ function restore(s){G.preDone=false;G.log.length=s.log;G.result=null;Object.assi
 
 function next(){
   if(G.ended){draw();return;}
+  if(G.waiting){draw();status('Press Start game when you are ready.');return;}
   if(G.b.passes>=2&&!G.branch){finish();return;}
   const b=G.b,myTurn=G.branch||b.toPlay===G.me;draw();
   if(myTurn){
@@ -691,6 +694,7 @@ function place(p,col){G.preDone=false;if(!G.branch){if(reviewKey){cancelReview()
 
 function human(p){
   if(G.ended)return;
+  if(G.waiting){status('Press Start game first.');return;}
   if(G.over){if(p&&G.b.c[p]){const s=G.b.stones(p),dead=G.over.dead,was=dead.has(p);s.forEach(q=>was?dead.delete(q):dead.add(q));showScore();}return;}
   const b=G.b,col=b.toPlay;
   if(!G.branch&&col!==G.me)return;
@@ -887,7 +891,7 @@ function showAdvice(){
   draw();
 }
 $('ask').onclick=()=>{
-  if(!coachOn||G.ended||G.over||G.asks<1||G.hint==='advice'||(!G.branch&&G.b.toPlay!==G.me))return;
+  if(!coachOn||G.waiting||G.ended||G.over||G.asks<1||G.hint==='advice'||(!G.branch&&G.b.toPlay!==G.me))return;
   if(G.pre&&(G.pre.sims>=1200||G.preDone))showAdvice();else{G.hint='advice';say('<p>Scanning the board…</p>');}
 };
 $('coachon').onclick=()=>{coachOn=!coachOn;try{localStorage.setItem('sensei-coach',coachOn?'on':'off');}catch(e){}
@@ -897,7 +901,7 @@ $('coachon').onclick=()=>{coachOn=!coachOn;try{localStorage.setItem('sensei-coac
 function askButton(){
   $('coachon').textContent='Coach: '+(coachOn?'on':'off');$('coachon').setAttribute('aria-pressed',coachOn);$('ask').hidden=!coachOn;
   $('ask').textContent=G.asks>0?`Ask for advice (${G.asks} left)`:'No advice left this game';
-  $('ask').disabled=G.asks<1||!!G.ended||!!G.over||(!G.branch&&G.b.toPlay!==G.me);
+  $('ask').disabled=!!G.waiting||G.asks<1||!!G.ended||!!G.over||(!G.branch&&G.b.toPlay!==G.me);
 }
 
 const cv=$('board'),cx=cv.getContext('2d');
@@ -947,7 +951,7 @@ function draw(){
   if(cursor&&document.activeElement===cv){const[x,y]=xy(cursor);cx.strokeStyle='#1f6b54';cx.lineWidth=3;cx.strokeRect(x-gap/2,y-gap/2,gap,gap);}
   $('caps').textContent=`Stones captured: by Black ${b.caps[1]}, by White ${b.caps[2]}`;
   const danger=!G.over&&!G.ended&&b.pts.some(q=>b.c[q]===G.me&&b.inAtari(b.head[q]));
-  $('tip').textContent=G.over||G.ended?'':danger?'A red ring means that group is in atari: one move from being captured.':G.tutorial?practiceTip():G.mine<3?'Tap where two lines cross. Corners are a good place to start.':'';
+  $('tip').textContent=G.over||G.ended?'':danger?'A red ring means that group is in atari: one move from being captured.':G.tutorial?practiceTip():G.waiting?'Choose your settings under New game, then press Start game.':G.mine<3?'Tap where two lines cross. Corners are a good place to start.':'';
   $('vary').textContent=G.branch?'Back to the game':'Try a variation';
   $('vary').setAttribute('aria-pressed',!!G.branch);
   const peek=G.over&&b.passes<2;$('undo').disabled=!peek&&(G.hist.length<=(G.branch?G.branch.hist.length:0)||!G.branch&&G.undos<1);
@@ -955,6 +959,8 @@ function draw(){
   $('score').textContent=G.over?'Hide score':'Count score';$('score').setAttribute('aria-pressed',!!G.over);$('pass').disabled=!!G.over;
   if(G.ended){for(const id of['pass','undo','hint','vary','score','end'])$(id).disabled=true;}
   else{for(const id of['hint','vary'])$(id).disabled=false;$('end').disabled=false;}
+  if(G.waiting)for(const id of['pass','undo','hint','vary','score','end'])$(id).disabled=true;
+  $('go').hidden=!(G.waiting||G.ended);
   graph();memoryPanel();askButton();preview();
   if(G.ended)$('retry').hidden=true;
 }
@@ -963,7 +969,7 @@ cv.addEventListener('keydown',e=>{const W=G.b.W,mv={ArrowLeft:-1,ArrowRight:1,Ar
   if(mv){e.preventDefault();const q=(cursor||G.b.pts[(G.b.pts.length-1)/2])+(cursor?mv:0);if(G.b.c[q]!==3)cursor=q;draw();status(coord(G.b,cursor)+(G.b.c[cursor]?G.b.c[cursor]===1?' black':' white':' empty'));}
   else if((e.key==='Enter'||e.key===' ')&&cursor){e.preventDefault();human(cursor);}});
 $('pass').onclick=()=>{if(!G.over)human(0);};
-$('undo').onclick=()=>{if(G.ended)return;const peek=G.over&&G.b.passes<2,free=peek||G.branch;if(!free&&G.undos<1)return;stop();if(peek){G.over=null;next();return;}if(!free)G.undos--;const s=G.hist.pop();if(!s){G.over=null;newGame();return;}restore(s);G.judge=null;say('<p>Move taken back.</p>',false,true);next();};
+$('undo').onclick=()=>{if(G.ended)return;const peek=G.over&&G.b.passes<2,free=peek||G.branch;if(!free&&G.undos<1)return;stop();if(peek){G.over=null;next();return;}if(!free)G.undos--;const s=G.hist.pop();if(!s){G.over=null;newGame(true);return;}restore(s);G.judge=null;say('<p>Move taken back.</p>',false,true);next();};
 $('hint').onclick=()=>{if(G.ended||G.over||(!G.branch&&G.b.toPlay!==G.me))return;if(G.pre&&G.pre.sims>=1200)showHint();else{G.hint='wait';say('<p>Looking…</p>');}};
 $('terr').onclick=e=>{showTerr=!showTerr;e.target.setAttribute('aria-pressed',showTerr);draw();};
 $('vary').onclick=()=>{stop();
@@ -978,9 +984,9 @@ $('score').onclick=()=>{
   G.over=null;G.result=null;G.b.passes=0;G.hint=null;G.pre=null;G.own=null;next();};
 $('retry').onclick=()=>{const w=G.worst;if(!w||G.ended)return;stop();restore(w.snap);G.hist=G.hist.slice(0,w.snap.h);G.worst=null;G.judge=null;G.over=null;
   say(`<p><b>Second chance.</b> Last time you played ${coord(w.snap.b,w.move)}. Find something better, then check with Hint.</p>`);next();};
-$('new').onclick=newGame;
+$('new').onclick=$('go').onclick=()=>newGame(true);
 function setupChanged(what){
-  const finished=G.ended||(G.branch?G.branch.snap.b:G.b).passes>=2,played=G.mine>0;
+  const finished=G.waiting||G.ended||(G.branch?G.branch.snap.b:G.b).passes>=2,played=G.mine>0;
   if(!finished){G.result=null;saveGame();}
   newGame();
   if(played&&!finished)say('<p><b>'+what+' changed.</b> Your previous game ended. It does not count as a win or a loss.</p>',true,true);
@@ -1065,7 +1071,7 @@ const PC=matchMedia('(hover:hover) and (pointer:fine)').matches;
 let mouse=null;const ghostStone=document.createElement('div');ghostStone.id='ghost';ghostStone.hidden=true;
 function preview(){
   ghostStone.hidden=true;
-  if(!PC||!mouse||!G||G.ended||G.over)return;
+  if(!PC||!mouse||!G||G.waiting||G.ended||G.over)return;
   const b=G.b,col=b.toPlay;if(!G.branch&&col!==G.me)return;
   const{pad,gap,xy}=geom(),r=cv.getBoundingClientRect(),x=Math.round((mouse[0]-r.left-pad)/gap)+1,y=Math.round((mouse[1]-r.top-pad)/gap)+1;
   if(x<1||y<1||x>G.n||y>G.n)return;
@@ -1174,7 +1180,7 @@ function goLesson(i){lesson=i;solved=missed=false;showLesson();}
 function practice(){
   $('guide').close();big(false);
   $('size').value='9';$('level').value='0';$('color').value='1';$('hc').value='4';
-  newGame();G.tutorial=true;
+  newGame(true);G.tutorial=true;
   say('<p><b>Practice game.</b> You are Black and already have four stones down. This game does not count as a win or loss, so take your time.</p>',false,true);draw();
 }
 function practiceTip(){
