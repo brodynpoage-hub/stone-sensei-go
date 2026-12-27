@@ -67,6 +67,7 @@ dialog svg.play{width:min(100%,260px)}
 dialog .tap{cursor:pointer;outline:none}dialog .tap:focus-visible{stroke:var(--accent);stroke-width:3}
 .nochance .pc{display:none}
 #ask{width:100%;margin:8px 0}
+details[open]>summary{margin-bottom:10px}
 :root[data-bg="black"]{--bg:#000000;--panel:#111113;--fg:#fafafa;--mute:#a1a1aa;--line:#27272a;--soft:#27272a;--accent:#fafafa;--on:#18181b;--ring:#a1a1aa;--warn:#f87171;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
 :root[data-bg="white"]{--bg:#ffffff;--panel:#ffffff;--fg:#09090b;--mute:#63636b;--line:#e4e4e7;--soft:#f4f4f5;--accent:#18181b;--on:#fafafa;--ring:#52525b;--warn:#a91b1b;--wood:#d9ab62;--ink:#3a2a12;color-scheme:light}
 :root[data-bg="gray"]{--bg:#4b4b52;--panel:#3a3a41;--fg:#fafafa;--mute:#dcdce0;--line:#64646d;--soft:#64646d;--accent:#fafafa;--on:#18181b;--ring:#d4d4d8;--warn:#fecaca;--wood:#c2934d;--ink:#2a1d0a;color-scheme:dark}
@@ -102,21 +103,21 @@ body.big #bgs{display:none}
     </div>
     <p class="mute">New to Go? Try 9×9, Gentle, with a 4 stone handicap (a head start).</p>
   </div>
-  <div class="panel"><div class="row" style="justify-content:space-between"><h2>Coach</h2><button id="coachon" aria-pressed="false">Coach: off</button></div><button id="ask" class="main" hidden>Ask for advice (3 left)</button><div id="coach" aria-live="polite"></div><button id="retry" hidden>Replay my costliest move</button></div>
+  <details class="panel" id="coachpanel"><summary>Coach</summary><button id="coachon" aria-pressed="false">Coach: off</button><button id="ask" class="main" hidden>Ask for advice (3 left)</button><div id="coach" aria-live="polite"></div><button id="retry" hidden>Replay my costliest move</button></details>
   <div class="panel">
     <div class="row" style="justify-content:space-between"><h2>Game review</h2><button id="review" aria-pressed="false">Game review: off</button></div>
     <div id="report" aria-live="polite"></div>
   </div>
-  <div class="panel">
-    <h2>Practice a strategy</h2>
+  <details class="panel">
+    <summary>Practice a strategy</summary>
     <select id="focus" aria-label="Strategy to practice" style="width:100%"></select>
     <p id="lesson"></p><p id="drill" class="mute"></p>
-  </div>
-  <div class="panel">
-    <h2>What your opponent has learned</h2>
+  </details>
+  <details class="panel">
+    <summary>What your opponent has learned</summary>
     <p id="record"></p><p id="habits"></p><p id="guesses" class="mute"></p>
     <div class="row"><button id="learn" aria-pressed="false">Learn from my games: off</button><button id="forget">Forget my games</button></div>
-  </div>
+  </details>
   <div class="panel" id="chancepanel">
     <h2>Your winning chance</h2>
     <svg id="graph" viewBox="0 0 300 70" preserveAspectRatio="none" aria-label="Winning chance over the game"></svg>
