@@ -78,14 +78,13 @@ details[open]>summary{margin-bottom:10px}
 .swatch i{width:14px;height:14px;border-radius:50%;border:1px solid var(--ring)}
 .swatch[aria-checked="true"]{background:var(--soft);border-color:var(--fg)}
 body.big #bgs,body.big #vols{display:none}
-#volume{flex:1;min-width:0;max-width:280px;height:38px;accent-color:var(--accent)}
+#vols{display:grid;grid-template-columns:auto minmax(0,280px) 48px;gap:4px 10px;align-items:center}
+#vols input{width:100%;min-width:0;height:38px;accent-color:var(--accent)}
 #board{border-radius:6px}
 dialog svg,#report svg{background-image:repeating-linear-gradient(90deg,transparent 0 9px,rgb(150 88 38/.14) 9px 14px,transparent 14px 23px,rgb(255 221 165/.22) 23px 31px)}
 /* computer only (mouse or trackpad): bigger board, stone preview, side buttons in full screen */
 body:not(.big) #go{display:none}
 #study{padding:12px}#study p{margin:0 0 6px}#sprompt{font-weight:600}
-#study:not(.replay) .ronly,#study:not(.puzzle) .ponly{display:none}
-body.puzzle #controls,body.puzzle #caps{display:none}
 body.big #study{width:min(100%,560px)}
 body.big.studying #board{width:max(240px,min(100%,calc(100dvh - 250px)))!important}
 @media(min-width:800px){body.pc.big #study{grid-column:2;justify-self:center}body.pc:not(.big) #play>#study{order:2}}
@@ -123,13 +122,16 @@ body.pc #play{position:relative}
 <div class="col" id="play">
   <div class="row" style="justify-content:space-between"><h1>Stone Sensei <span lang="zh">围棋</span></h1><span class="row"><button id="bgbtn" aria-expanded="false" aria-controls="bgs">Background</button><button id="volbtn" aria-expanded="false" aria-controls="vols">Volume</button><button id="help">How to play</button></span></div>
   <div class="row" id="bgs" role="radiogroup" aria-label="Background color" hidden></div>
-  <div class="row" id="vols" hidden><input type="range" id="volume" min="0" max="100" step="5" aria-label="Stone click volume"><span id="volnote" class="mute"></span></div>
+  <div id="vols" hidden>
+    <label for="volume">Stone click</label><input type="range" id="volume" min="0" max="100" step="5" aria-label="Stone click volume"><span id="volnote" class="mute"></span>
+    <label for="music">Music</label><input type="range" id="music" min="0" max="100" step="5" aria-label="Music volume"><span id="musicnote" class="mute"></span>
+  </div>
   <div id="status" role="status" aria-live="polite"></div><p id="tip" class="mute"></p>
   <span class="badge" id="caps" style="justify-self:start"></span>
   <canvas id="board" tabindex="0" aria-label="Go board. Tap to place a stone, or use arrow keys and Enter."></canvas>
   <div class="panel" id="study" hidden>
     <p id="sprompt"></p><p id="sfeed" role="status" aria-live="polite"></p>
-    <div class="row"><span class="row ronly"><button id="rfirst" aria-label="First move">⏮</button><button id="rprev" aria-label="Previous move">◀</button><button id="rnext" aria-label="Next move">▶</button><button id="rlast" aria-label="Last move">⏭</button></span><span class="row ponly"><button id="pprev">Previous</button><button id="pshow">Show answer</button><button id="pnext" class="main">Next puzzle</button></span><button id="sclose">Close</button></div>
+    <div class="row"><span class="row ronly"><button id="rfirst" aria-label="First move">⏮</button><button id="rprev" aria-label="Previous move">◀</button><button id="rnext" aria-label="Next move">▶</button><button id="rlast" aria-label="Last move">⏭</button></span><button id="sclose">Close</button></div>
   </div>
   <div class="row" id="controls">
     <button id="go" class="main" hidden>Start game</button><button id="pass">Pass</button><button id="undo">Undo</button><button id="hint">Hint</button>
@@ -158,10 +160,6 @@ body.pc #play{position:relative}
     <select id="games" aria-label="Saved game" style="width:100%"></select>
     <div class="row" style="margin-top:8px"><button id="ropen" class="main">Open replay</button></div>
     <p class="mute">Step through a game move by move and try other moves from any point. A game is listed once you have made four moves in it, or ended it.</p>
-  </details>
-  <details class="panel">
-    <summary>Practice puzzles</summary>
-    <p id="pcount"></p><button id="popen" class="main">Start puzzles</button>
   </details>
   <details class="panel">
     <summary>Practice a strategy</summary>
@@ -1096,6 +1094,105 @@ $('volume').value=volume;volumeText();
 $('volume').oninput=()=>{volume=+$('volume').value;try{localStorage.setItem('sensei-volume',volume);}catch(e){}volumeText();};
 $('volume').onchange=click;
 $('volbtn').onclick=()=>{const open=$('vols').hidden;$('vols').hidden=!open;$('volbtn').setAttribute('aria-expanded',open);};
+/* ---- background jazz, composed here and played by the browser: no sound files, works offline ---- */
+const BPM=76,BEAT=60/BPM,BAR=BEAT*4;
+/* [bass root, chord voicing, scale for the melody] as MIDI note numbers */
+const CH={
+ Dm9:[38,[53,57,60,64],[62,64,65,69,72,74,76]],G13:[43,[53,57,59,64],[62,64,67,69,71,74,76]],
+ Cmaj9:[36,[52,55,59,62],[64,67,69,71,72,74,76]],A7:[45,[55,58,61,65],[64,67,69,70,73,76]],
+ Fmaj9:[41,[52,55,57,60],[65,67,69,72,74,76,77]],Em7:[40,[55,59,62,66],[64,67,69,71,74,76]],
+ Ebmaj9:[39,[55,58,62,65],[63,65,67,70,74,75]],Ab13:[44,[54,58,60,65],[63,65,68,70,72,75]],
+ Am9:[45,[55,59,60,64],[64,67,69,71,72,76]],D9:[38,[54,57,60,64],[62,64,66,69,72,74]],
+ Gm9:[43,[53,57,58,62],[65,67,69,70,74,77]],C13:[36,[52,57,58,62],[64,67,69,70,72,74]],
+ Bbmaj9:[46,[50,53,57,60],[65,69,70,72,74,77]]
+};
+const SECT={
+ A:'Dm9 G13 Cmaj9 A7 Dm9 G13 Cmaj9 Cmaj9',
+ B:'Fmaj9 Em7 Dm9 G13 Em7 A7 Dm9 G13',
+ C:'Gm9 C13 Fmaj9 Bbmaj9 Am9 D9 Gm9 C13',
+ D:'Ebmaj9 Ab13 Cmaj9 A7 Dm9 G13 Cmaj9 G13',
+ E:'Am9 D9 Dm9 G13 Cmaj9 Fmaj9 Em7 A7'
+};
+/* section, then who takes it: p piano, b bass, d brushes, m melody, v vibraphone */
+const FORM='A:p A:pbd A:pbdm B:pbdm A:pbdm C:pbdv C:pbdv B:pbd D:pbdm D:pbdm E:pbdv A:pbdm B:pbdv E:pbd C:pbdm D:pbdv E:pbdm A:pbdv B:pbdm A:pb';
+const SONG=FORM.split(' ').flatMap(f=>{const[s,who]=f.split(':');return SECT[s].split(' ').map((c,k)=>({c,who,s,k}));});
+const hz=m=>440*2**((m-69)/12);
+function band(ctx,dest){
+  const out=ctx.createGain(),wet=ctx.createGain(),room=ctx.createConvolver(),soft=ctx.createDynamicsCompressor();
+  const len=ctx.sampleRate*2,ir=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3.5;}
+  room.buffer=ir;wet.gain.value=0.22;out.connect(soft);out.connect(room).connect(wet).connect(soft);soft.connect(dest);
+  const noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),nd=noise.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+  return{ctx,out,noise};
+}
+function tone(b,t,freq,type,peak,attack,decay,pan,cut,vibrato){
+  const{ctx}=b,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+attack);g.gain.exponentialRampToValueAtTime(0.0001,t+attack+decay);
+  let n=o;if(cut){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=cut;n.connect(f);n=f;}
+  n.connect(g);n=g;if(pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;g.connect(p);n=p;}
+  n.connect(b.out);
+  if(vibrato){const l=ctx.createOscillator(),a=ctx.createGain();l.frequency.value=5;a.gain.value=freq*0.006;l.connect(a).connect(o.frequency);l.start(t);l.stop(t+attack+decay);}
+  o.start(t);o.stop(t+attack+decay+0.05);
+}
+function hiss(b,t,freq,q,peak,attack,decay){
+  const{ctx}=b,s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=b.noise;s.loop=true;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;
+  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+attack);g.gain.exponentialRampToValueAtTime(0.0001,t+attack+decay);
+  s.connect(f).connect(g).connect(b.out);s.start(t,Math.random()*0.5);s.stop(t+attack+decay+0.05);
+}
+/* electric piano: a warm fundamental with a short bell on top */
+function keys(b,t,m,vel,dur,pan){tone(b,t,hz(m),'sine',0.085*vel,0.012,dur,pan);tone(b,t,hz(m)*2.003,'sine',0.018*vel,0.008,dur*0.5,pan);tone(b,t,hz(m)*4,'sine',0.008*vel,0.004,0.18,pan);}
+/* bar i of the song; the same choices every time round */
+function jazzBar(b,i,t){
+  const bar=SONG[i],[root,voicing,scale]=CH[bar.c],next=CH[SONG[(i+1)%SONG.length].c][0],has=x=>bar.who.includes(x);
+  let seed=(i+1)*7919%2147483647;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  rnd();rnd();
+  const at=x=>{const n=Math.floor(x),f=x-n;return t+(n+(f===0.5?0.64:f))*BEAT;};   /* swung eighths */
+  const comp=[[[0,2.2],[2.5,1.4]],[[0,1.6],[1.5,2.2]],[[0,3.4]],[[0.5,1.2],[2,1.8]],[[0,1],[1.5,1],[3.5,1.6]]][rnd()*5|0];
+  for(const[beat,dur]of comp){const vel=0.75+rnd()*0.3;voicing.forEach((m,k)=>keys(b,at(beat)+k*0.012,m,vel,dur*BEAT*1.3,(k-1.5)*0.22));}
+  if(has('b')){
+    const walk=bar.s==='C'||bar.s==='D'||bar.k>5;
+    const notes=walk?[[0,root],[1,root+[3,4,7][rnd()*3|0]],[2,root+7],[3,next+(rnd()<0.5?1:-1)]]:[[0,root],[2,root+7],[3.5,next+(rnd()<0.5?1:-1)]];
+    for(const[beat,m]of notes){tone(b,at(beat),hz(m),'triangle',0.2,0.015,BEAT*(walk?0.95:1.6),0,520);tone(b,at(beat),hz(m),'sine',0.12,0.02,BEAT*0.9,0);}
+  }
+  if(has('d')){
+    for(const beat of[0,1,2,3]){hiss(b,at(beat),3200,0.6,beat%2?0.035:0.016,beat%2?0.03:0.2,beat%2?0.16:0.45);hiss(b,at(beat),7800,1.5,0.014,0.002,0.16);if(beat%2&&rnd()<0.8)hiss(b,at(beat+0.5),8200,1.5,0.009,0.002,0.1);}
+    tone(b,at(0),58,'sine',0.11,0.004,0.22,0);
+  }
+  if(has('m')||has('v')){
+    const rhythm=[[0,1,1.5],[0.5,1,2],[1,1.5,2,3],[0,2.5,3],[2,2.5,3,3.5],[],[1.5,3]][rnd()*7|0];
+    let step=rnd()*scale.length|0;
+    rhythm.forEach((beat,k)=>{
+      step=Math.max(0,Math.min(scale.length-1,step+[-2,-1,1,1,2,-1][rnd()*6|0]));
+      const m=scale[step],dur=BEAT*((rhythm[k+1]??4)-beat)*1.1,w=at(beat);
+      if(has('v')){tone(b,w,hz(m),'sine',0.075,0.006,dur*1.4,0.3);tone(b,w,hz(m)*3.99,'sine',0.01,0.004,0.25,0.3);}
+      else{tone(b,w,hz(m),'triangle',0.06,0.07,dur,-0.25,1800,true);tone(b,w,hz(m),'sine',0.035,0.07,dur,-0.25,0,true);}
+    });
+  }
+}
+let musicVolume=40;try{const v=localStorage.getItem('sensei-music');if(v!==null&&+v>=0&&+v<=100)musicVolume=+v;}catch(e){}
+let tunes=null,level=null,players=null,beatTimer=0,barNo=0,barTime=0,touched=false;
+const musicGain=()=>(musicVolume/100)**1.5*1.6;
+function playAhead(){
+  if(!tunes||tunes.state!=='running')return;
+  if(barTime<tunes.currentTime)barTime=tunes.currentTime+0.1;
+  while(barTime<tunes.currentTime+1.5){jazzBar(players,barNo,barTime);barNo=(barNo+1)%SONG.length;barTime+=BAR;}
+}
+/* browsers only allow sound after a tap or key press; music rests while the game is out of sight */
+function music(){
+  clearInterval(beatTimer);beatTimer=0;
+  if(!musicVolume||document.hidden||!touched){tunes&&tunes.suspend().catch(()=>{});return;}
+  try{
+    if(!tunes){tunes=new(window.AudioContext||window.webkitAudioContext)();level=tunes.createGain();level.connect(tunes.destination);players=band(tunes,level);}
+    level.gain.value=musicGain();if(tunes.state!=='running')tunes.resume().then(playAhead).catch(()=>{});
+    playAhead();beatTimer=setInterval(playAhead,300);
+  }catch(e){}
+}
+for(const ev of['pointerup','keydown'])addEventListener(ev,()=>{if(!touched||tunes&&tunes.state!=='running'){touched=true;music();}},true);
+document.addEventListener('visibilitychange',music);
+const musicText=()=>{$('musicnote').textContent=musicVolume?musicVolume+'%':'Off';};
+$('music').value=musicVolume;musicText();
+$('music').oninput=()=>{musicVolume=+$('music').value;try{localStorage.setItem('sensei-music',musicVolume);}catch(e){}musicText();touched=true;
+  if(tunes&&musicVolume&&tunes.state==='running')level.gain.value=musicGain();else music();};
 /* ---- computer extras; a phone or tablet keeps the touch layout ---- */
 const PC=matchMedia('(hover:hover) and (pointer:fine)').matches;
 let mouse=null;const ghostStone=document.createElement('div');ghostStone.id='ghost';ghostStone.hidden=true;
@@ -1113,14 +1210,14 @@ function preview(){
 }
 if(PC){
   document.body.classList.add('pc');$('play').append(ghostStone);
-  for(const id of['coach','review','games','popen','focus','habits'])$(id).closest('details').open=true;
+  for(const id of['coach','review','games','focus','habits'])$(id).closest('details').open=true;
   cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;mouse=[e.clientX,e.clientY];preview();});
   cv.addEventListener('pointerleave',()=>{mouse=null;preview();});
   addEventListener('scroll',()=>{mouse=null;preview();},true);
 }
 /* ---- confirm moves: the first tap shows the stone, a second tap on it places it ---- */
 function tapPoint(p){
-  if(confirmOn&&G.study?.kind!=='puzzle'&&!G.waiting&&!G.ended&&!G.over){
+  if(confirmOn&&!G.waiting&&!G.ended&&!G.over){
     const b=G.b,col=b.toPlay,mine=G.study||G.branch||col===G.me;
     if(mine&&!b.c[p]&&b.isLegal(p,col)&&!repeats(b,p,col)&&pending!==p){pending=p;draw();status(`Tap ${coord(b,p)} again to place your stone.`);return;}
   }
@@ -1150,10 +1247,10 @@ function resume(r){
   G.graph=r.graph.slice();G.hits=r.hits;G.tries=r.tries;relearn();
   say('<p><b>Welcome back.</b> Your game is where you left it.</p>',false,true);next();
 }
-/* ---- replay and puzzles borrow the board; the game in progress waits in study.back ---- */
+/* ---- replay borrows the board; the game in progress waits in study.back ---- */
 function studyUI(){
   const k=G.study?.kind;$('study').hidden=!k;$('study').className='panel '+(k||'');
-  document.body.classList.toggle('studying',!!k);document.body.classList.toggle('puzzle',k==='puzzle');
+  document.body.classList.toggle('studying',!!k);
 }
 function openStudy(study,n){
   const back=G.study?G.study.back:{g:G,coach:$('coach').innerHTML,status:$('status').textContent};
@@ -1170,18 +1267,16 @@ function closeStudy(go=true){
 }
 function showTop(){$('play').scrollIntoView({block:'start'});if(document.body.classList.contains('big'))$('play').scrollTop=0;}
 function studyNext(){
-  draw();const s=G.study;
-  if(s.kind==='puzzle')return;
+  draw();
   search(G.b,8000,30000,(res,done)=>{G.pre=res;G.preDone=done;G.own=res.own;if(G.hint==='wait'&&(res.sims>=1200||done))showHint();if(showTerr)draw();});
 }
 function studyTap(p){
   const s=G.study,b=G.b;
-  if(s.kind==='puzzle'){puzzleTap(p);return;}
   const col=b.toPlay;
   if(p&&(!b.isLegal(p,col)||repeats(b,p,col))){status(b.c[p]?'That point is taken.':'That move is not allowed here.');return;}
   stop();s.line.push(p);click();b.play(p,col);G.seen.add(b.c.join(''));G.hint=null;G.pre=null;G.own=null;replayText();studyNext();
 }
-function studyUndo(){const s=G.study;if(s.kind!=='replay'||!s.line.length)return;replayGo(s.i,s.line.slice(0,-1));}
+function studyUndo(){const s=G.study;if(!s.line.length)return;replayGo(s.i,s.line.slice(0,-1));}
 /* replay */
 let listed='';
 function gameList(){
@@ -1219,42 +1314,6 @@ $('rprev').onclick=()=>replayGo(G.study.line.length?G.study.i:G.study.i-1);
 $('rnext').onclick=()=>replayGo(G.study.i+1);
 $('rlast').onclick=()=>replayGo(G.study.boards.length-1);
 $('sclose').onclick=()=>closeStudy();
-/* puzzles: 9x9, you are Black; points are [column,row] from the top left */
-const PUZZLES=[
- {type:'Capture',goal:'Capture the white stone.',b:[[3,4],[5,4],[4,3]],w:[[4,4]],a:[4,5],why:'That was White’s last liberty, so the stone comes off the board.'},
- {type:'Capture',goal:'Capture the two white stones on the edge.',b:[[2,0],[3,1],[4,1]],w:[[3,0],[4,0]],a:[5,0],why:'Stones on the edge have fewer liberties, which makes them easier to capture.'},
- {type:'Capture',goal:'Capture the white stones in the corner.',b:[[0,1],[1,1]],w:[[0,0],[1,0]],a:[2,0],why:'The corner gives the fewest liberties of all.'},
- {type:'Capture',goal:'Put both white stones in atari with one move.',b:[[2,3],[3,2],[6,3],[5,2]],w:[[3,3],[5,3]],a:[4,3],why:'This is a double atari. White can only save one of them.'},
- {type:'Save',goal:'Your stone is in atari. Save it.',b:[[4,4]],w:[[3,4],[5,4],[4,3]],a:[4,5],why:'Extending gave your group three liberties.'},
- {type:'Save',goal:'Save your stone on the left of the pair by joining it to its friend.',b:[[4,4],[6,4]],w:[[3,4],[4,3],[4,5],[5,3]],a:[5,4],why:'Connected stones share liberties, so they are much harder to capture.'},
- {type:'Save',goal:'Your stone at E5 is in atari, and running will not work. Find another way.',b:[[4,4],[6,4],[5,3]],w:[[3,4],[4,3],[5,4],[3,5],[4,6]],a:[5,5],why:'Capturing the attacking stone gave your stone a new liberty.'},
- {type:'Two eyes',goal:'Make your group live with two eyes.',b:[[2,0],[6,0],[2,1],[3,1],[4,1],[5,1],[6,1]],w:[[1,0],[1,1],[7,0],[7,1],[2,2],[3,2],[4,2],[5,2],[6,2]],a:[4,0],why:'The middle point splits your space into two eyes. White can never capture this group.'},
- {type:'Two eyes',goal:'Stop the white group from making two eyes.',w:[[2,0],[6,0],[2,1],[3,1],[4,1],[5,1],[6,1]],b:[[1,0],[1,1],[7,0],[7,1],[2,2],[3,2],[4,2],[5,2],[6,2]],a:[4,0],why:'You took the vital point, so White has only one eye space left and can be captured.'},
- {type:'Two eyes',goal:'Make your corner group live with two eyes.',b:[[2,0],[2,1],[1,1],[1,2],[0,2]],w:[[3,0],[3,1],[2,2],[1,3],[0,3]],a:[0,0],why:'The corner point separates two eyes.'}
-];
-let pzDone=new Set();try{pzDone=new Set(JSON.parse(localStorage.getItem('sensei-puzzles')||'[]'));}catch(e){}
-const pcount=()=>{$('pcount').textContent=`${pzDone.size} of ${PUZZLES.length} solved. Practice capturing, saving your stones and making eyes.`;};pcount();
-function loadPuzzle(i){
-  const z=PUZZLES[i];openStudy({kind:'puzzle',i,done:false},9);
-  const b=G.b,at=([x,y])=>(y+1)*b.W+x+1;
-  for(const[list,col]of[[z.b,1],[z.w,2]])for(const q of list)b.play(at(q),col);
-  Object.assign(b,{toPlay:1,last:0,ko:0,moveNo:30,passes:0,caps:[0,0,0]});
-  $('coach').innerHTML=coachOn?'<p>Puzzle time. You play Black.</p>':COACH_OFF;
-  status(`Puzzle ${i+1} of ${PUZZLES.length}: ${z.type}${pzDone.has(i)?' ✓':''}`);
-  $('sprompt').textContent=z.goal;$('sfeed').textContent='You are Black. Tap your move.';
-  $('pprev').disabled=i===0;$('pnext').disabled=i===PUZZLES.length-1;$('pshow').disabled=false;draw();
-}
-function puzzleTap(p){
-  const s=G.study,z=PUZZLES[s.i],b=G.b;if(s.done||b.c[p])return;
-  if(p!==(z.a[1]+1)*b.W+z.a[0]+1){$('sfeed').textContent=`Not quite: ${coord(b,p)} does not do it. Try again.`;return;}
-  s.done=true;click();b.play(p,1);pzDone.add(s.i);try{localStorage.setItem('sensei-puzzles',JSON.stringify([...pzDone]));}catch(e){}pcount();
-  $('pshow').disabled=true;status(`Puzzle ${s.i+1} of ${PUZZLES.length}: ${z.type} ✓`);
-  $('sfeed').textContent='Correct! '+z.why+(s.i===PUZZLES.length-1?' That was the last puzzle.':'');draw();
-}
-$('popen').onclick=()=>{big(false);let i=PUZZLES.findIndex((z,k)=>!pzDone.has(k));loadPuzzle(i<0?0:i);showTop();};
-$('pprev').onclick=()=>loadPuzzle(G.study.i-1);
-$('pnext').onclick=()=>loadPuzzle(G.study.i+1);
-$('pshow').onclick=()=>{const z=PUZZLES[G.study.i],b=G.b,p=(z.a[1]+1)*b.W+z.a[0]+1;G.hint=[{move:p}];draw();$('sfeed').textContent=`The answer is ${coord(b,p)}. Tap it to see why.`;};
 /* ---- help for new players ---- */
 const TERMS=[
  ['Atari','atari','A group with only one liberty left. It can be captured on the next move.'],
