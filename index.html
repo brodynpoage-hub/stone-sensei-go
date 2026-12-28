@@ -83,6 +83,13 @@ body.big #bgs,body.big #vols{display:none}
 dialog svg,#report svg{background-image:repeating-linear-gradient(90deg,transparent 0 9px,rgb(150 88 38/.14) 9px 14px,transparent 14px 23px,rgb(255 221 165/.22) 23px 31px)}
 /* computer only (mouse or trackpad): bigger board, stone preview, side buttons in full screen */
 body:not(.big) #go{display:none}
+#study{padding:12px}#study p{margin:0 0 6px}#sprompt{font-weight:600}
+#study:not(.replay) .ronly,#study:not(.puzzle) .ponly{display:none}
+body.puzzle #controls,body.puzzle #caps{display:none}
+body.big #study{width:min(100%,560px)}
+body.big.studying #board{width:max(240px,min(100%,calc(100dvh - 250px)))!important}
+@media(min-width:800px){body.pc.big #study{grid-column:2;justify-self:center}body.pc:not(.big) #play>#study{order:2}}
+body.pc:not(.big) #play>#study{order:2}
 #ghost{position:absolute;border-radius:50%;pointer-events:none;opacity:.5;z-index:1}
 body.pc #play{position:relative}
 @media(min-width:761px){
@@ -120,9 +127,13 @@ body.pc #play{position:relative}
   <div id="status" role="status" aria-live="polite"></div><p id="tip" class="mute"></p>
   <span class="badge" id="caps" style="justify-self:start"></span>
   <canvas id="board" tabindex="0" aria-label="Go board. Tap to place a stone, or use arrow keys and Enter."></canvas>
+  <div class="panel" id="study" hidden>
+    <p id="sprompt"></p><p id="sfeed" role="status" aria-live="polite"></p>
+    <div class="row"><span class="row ronly"><button id="rfirst" aria-label="First move">⏮</button><button id="rprev" aria-label="Previous move">◀</button><button id="rnext" aria-label="Next move">▶</button><button id="rlast" aria-label="Last move">⏭</button></span><span class="row ponly"><button id="pprev">Previous</button><button id="pshow">Show answer</button><button id="pnext" class="main">Next puzzle</button></span><button id="sclose">Close</button></div>
+  </div>
   <div class="row" id="controls">
     <button id="go" class="main" hidden>Start game</button><button id="pass">Pass</button><button id="undo">Undo</button><button id="hint">Hint</button>
-    <button id="terr" aria-pressed="false">Show territory</button><button id="vary">Try a variation</button><button id="score">Count score</button><button id="end">End game</button><button id="full" aria-pressed="false">Full screen board</button><button id="chance" aria-pressed="false">Winning chance: off</button>
+    <button id="terr" aria-pressed="false">Show territory</button><button id="confirm" aria-pressed="false">Confirm moves: off</button><button id="vary">Try a variation</button><button id="score">Count score</button><button id="end">End game</button><button id="full" aria-pressed="false">Full screen board</button><button id="chance" aria-pressed="false">Winning chance: off</button>
   </div>
 </div>
 <div class="col">
@@ -141,6 +152,16 @@ body.pc #play{position:relative}
   <details class="panel">
     <summary>Game review</summary><button id="review" aria-pressed="false">Game review: off</button>
     <div id="report" aria-live="polite"></div>
+  </details>
+  <details class="panel">
+    <summary>Replay a game</summary>
+    <select id="games" aria-label="Saved game" style="width:100%"></select>
+    <div class="row" style="margin-top:8px"><button id="ropen" class="main">Open replay</button></div>
+    <p class="mute">Step through a game move by move and try other moves from any point. A game is listed once you have made four moves in it, or ended it.</p>
+  </details>
+  <details class="panel">
+    <summary>Practice puzzles</summary>
+    <p id="pcount"></p><button id="popen" class="main">Start puzzles</button>
   </details>
   <details class="panel">
     <summary>Practice a strategy</summary>
@@ -181,7 +202,7 @@ body.pc #play{position:relative}
   </div>
 </dialog>
 <div id="def" class="panel" role="status" hidden><p></p><button id="defclose">Got it</button></div>
-<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 6 · December 2026</footer>
+<footer class="mute" style="max-width:1060px;margin:12px auto 0;font-size:12px">Version 7 · December 2026</footer>
 <script id="engine">
 /* Go engine: Chinese rules, Monte Carlo tree search with RAVE. Runs in page, worker and Node. */
 const EMPTY=0,BLACK=1,WHITE=2,EDGE=3,PASS=0;
@@ -577,7 +598,8 @@ const FOCUS=[
 ];
 const cornerDist=(b,p)=>{const x=p%b.W,y=(p/b.W)|0;return Math.max(Math.min(x,b.n+1-x),Math.min(y,b.n+1-y));};
 
-let G,worker,job=0,cursor=null,showTerr=false;
+let G,worker,job=0,cursor=null,showTerr=false,pending=0,confirmOn=false;
+try{confirmOn=localStorage.getItem('sensei-confirm')==='on';}catch(e){}
 const src=$('engine').textContent+`
 let timer=0;onmessage=e=>{clearTimeout(timer);const d=e.data;if(d.stop)return;
  if(d.review){const it=reviewGame(d.review,d.sims);let r;while(!(r=it.next()).done)postMessage({progress:r.value});postMessage({result:r.value});return;}
@@ -596,7 +618,7 @@ function search(board,ms,maxSims,cb,opp,only){
     worker.postMessage({id,ms,maxSims,banned,greedy:!!only,model:opp?model:null,user:G.me,komi:G.komi,n:board.n,ko:board.ko,last:board.last,toPlay:board.toPlay,moveNo:board.moveNo,passes:board.passes,c:board.c,head:board.head,next:board.next,libs:board.libs,sum:board.sum,sq:board.sq,size:board.size});
   }else setTimeout(()=>{if(id!==job)return;const s=new Search(board,G.komi,new Set(banned),opp?model:null,G.me,!!only);s.run(Math.min(ms,2000),maxSims);cb(s.result(),true);},60);
 }
-function stop(){job++;worker&&worker.postMessage({stop:true});}
+function stop(){job++;pending=0;worker&&worker.postMessage({stop:true});}
 /* positional superko */
 function repeats(b,p,col){if(!G||b.c[p]!==0||!b.isLegal(p,col))return false;const t=b.clone();if(!t.play(p,col))return false;return G.seen.has(t.c.join(''));}
 
@@ -623,8 +645,8 @@ function newGame(start){
   disarm();cancelReview();reviewPanel();stop();const n=+$('size').value,hc=+$('hc').value,pick=+$('color').value,b=setupBoard(n,hc);
   /* handicap stones are the player's head start, so a random draw with handicap gives Black */
   const me=pick||(hc||Math.random()<0.5?1:2);
-  G={waiting:start!==true,undos:3,asks:3,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:Date.now(),log:[],result:null,guess:0,guessed:0,n,me,hc,b,komi:hc?0.5:7.5,level:+$('level').value,hist:[],seen:new Set([b.c.join('')]),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
-  cursor=null;$('coach').innerHTML=coachOn?WELCOME:COACH_OFF;
+  G={pick,waiting:start!==true,undos:3,asks:3,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),ts:Date.now(),log:[],result:null,guess:0,guessed:0,n,me,hc,b,komi:hc?0.5:7.5,level:+$('level').value,hist:[],seen:new Set([b.c.join('')]),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
+  cursor=null;studyUI();$('coach').innerHTML=coachOn?WELCOME:COACH_OFF;
   if(!pick&&start===true)say(`<p><b>You play ${me===1?'Black':'White'}.</b> ${hc?'Handicap stones go to you, so Random gives you Black.':me===1?'You move first.':'The opponent moves first.'}</p>`,true,true);
   $('drill').textContent='';relearn();next();
 }
@@ -632,6 +654,7 @@ function snapshot(){return{h:G.hist.length,log:G.log.length,guess:G.guess,guesse
 function restore(s){G.preDone=false;G.log.length=s.log;G.result=null;Object.assign(G,{guess:s.guess,guessed:s.guessed,b:s.b.clone(),seen:new Set(s.seen),graph:s.graph.slice(),mine:s.mine,hits:s.hits,tries:s.tries,over:null,hint:null,pre:null,own:null});}
 
 function next(){
+  if(G.study){studyNext();return;}
   if(G.ended){draw();return;}
   if(G.waiting){draw();status('Press Start game when you are ready.');return;}
   if(G.b.passes>=2&&!G.branch){finish();return;}
@@ -693,6 +716,7 @@ function status(t){$('status').textContent=t;}
 function place(p,col){G.preDone=false;if(!G.branch){if(reviewKey){cancelReview();reviewPanel();}G.log.push(p);G.result=null;}G.b.play(p,col);G.seen.add(G.b.c.join(''));G.hint=null;G.pre=null;if(!G.branch)saveGame();}
 
 function human(p){
+  if(G.study){studyTap(p);return;}
   if(G.ended)return;
   if(G.waiting){status('Press Start game first.');return;}
   if(G.over){if(p&&G.b.c[p]){const s=G.b.stones(p),dead=G.over.dead,was=dead.has(p);s.forEach(q=>was?dead.delete(q):dead.add(q));showScore();}return;}
@@ -750,7 +774,7 @@ const recent=()=>[...games.values()].sort((a,b)=>b.ts-a.ts).slice(0,KEEP);
 function keepLocal(){try{localStorage.setItem(KEY,JSON.stringify(recent()));}catch(e){}}
 function relearn(){model=learn(recent().filter(g=>g.id!==(G&&G.id)));memoryPanel();}
 function saveGame(resigned){
-  if(G.tutorial||G.mine<4&&!resigned)return;
+  if(G.study||G.tutorial||G.mine<4&&!resigned)return;
   const rec={id:G.id,ts:G.ts,n:G.n,hc:G.hc,me:G.me,moves:G.log.slice(),result:G.result};
   games.set(rec.id,rec);keepLocal();
   clearTimeout(saveTimer);saveTimer=setTimeout(()=>upload(rec),1500);
@@ -792,6 +816,7 @@ function memoryPanel(){
   const done=[...games.values()].filter(g=>g.result),w=done.filter(g=>g.result==='win').length;
   $('record').textContent=done.length?`Record in saved games: ${w} won, ${done.length-w} lost.`:'';
   $('guesses').textContent=useGames&&G.guess?`This game, your move was in its top 3 guesses ${G.guessed} of ${G.guess} times.`:'';
+  gameList();
   $('learn').textContent='Learn from my games: '+(useGames?'on':'off');$('learn').setAttribute('aria-pressed',useGames);
 }
 $('learn').onclick=()=>{useGames=!useGames;try{localStorage.setItem('sensei-learn',useGames?'on':'off');}catch(e){}memoryPanel();};
@@ -851,7 +876,7 @@ function startReview(){
 }
 function reviewPanel(){
   $('review').textContent='Game review: '+(reviewOn?'on':'off');$('review').setAttribute('aria-pressed',reviewOn);
-  if(!reviewKey)$('report').innerHTML=`<p class="mute">${reviewOn?'When this game ends, I will sum up where it went wrong.':'Turn on for a summary of your mistakes when a game ends. You can switch it on during a game or right after it finishes.'}</p><p class="mute"><b>Only the current game can be reviewed.</b> Starting a new game or closing the app clears its moves.</p>`;
+  if(!reviewKey)$('report').innerHTML=`<p class="mute">${reviewOn?'When this game ends, I will sum up where it went wrong.':'Turn on for a summary of your mistakes when a game ends. You can switch it on during a game or right after it finishes.'}</p><p class="mute"><b>Only the current game can be reviewed.</b> Starting a new game clears it from review.</p>`;
 }
 $('review').onclick=()=>{reviewOn=!reviewOn;try{localStorage.setItem('sensei-review',reviewOn?'on':'off');}catch(e){}
   if(!reviewOn)cancelReview();reviewPanel();startReview();};
@@ -891,7 +916,7 @@ function showAdvice(){
   draw();
 }
 $('ask').onclick=()=>{
-  if(!coachOn||G.waiting||G.ended||G.over||G.asks<1||G.hint==='advice'||(!G.branch&&G.b.toPlay!==G.me))return;
+  if(!coachOn||G.study||G.waiting||G.ended||G.over||G.asks<1||G.hint==='advice'||(!G.branch&&G.b.toPlay!==G.me))return;
   if(G.pre&&(G.pre.sims>=1200||G.preDone))showAdvice();else{G.hint='advice';say('<p>Scanning the board…</p>');}
 };
 $('coachon').onclick=()=>{coachOn=!coachOn;try{localStorage.setItem('sensei-coach',coachOn?'on':'off');}catch(e){}
@@ -901,7 +926,7 @@ $('coachon').onclick=()=>{coachOn=!coachOn;try{localStorage.setItem('sensei-coac
 function askButton(){
   $('coachon').textContent='Coach: '+(coachOn?'on':'off');$('coachon').setAttribute('aria-pressed',coachOn);$('ask').hidden=!coachOn;
   $('ask').textContent=G.asks>0?`Ask for advice (${G.asks} left)`:'No advice left this game';
-  $('ask').disabled=!!G.waiting||G.asks<1||!!G.ended||!!G.over||(!G.branch&&G.b.toPlay!==G.me);
+  $('ask').disabled=!!G.study||!!G.waiting||G.asks<1||!!G.ended||!!G.over||(!G.branch&&G.b.toPlay!==G.me);
 }
 
 const cv=$('board'),cx=cv.getContext('2d');
@@ -947,6 +972,7 @@ function draw(){
     let v=0;if(G.over&&G.over.own)v=G.over.own[p]===1?1:G.over.own[p]===2?-1:0;else if(showTerr&&G.own)v=G.own[p];
     if(Math.abs(v)>0.3&&(!c||(v>0)!==(c===1))){const k=gap*0.3*Math.abs(v);cx.fillStyle=v>0?'#111':'#fff';cx.fillRect(x-k/2,y-k/2,k,k);}
   }
+  if(pending&&!b.c[pending]){const[x,y]=xy(pending);cx.globalAlpha=0.55;stone(x,y,gap*0.47,b.toPlay===1,r);cx.globalAlpha=1;cx.strokeStyle='#1f6b54';cx.lineWidth=3;cx.beginPath();cx.arc(x,y,gap*.47,0,7);cx.stroke();}
   if(Array.isArray(G.hint))G.hint.forEach((m,i)=>{if(!m.move)return;const[x,y]=xy(m.move);dot(x,y,gap*.36,'#1f6b54');cx.fillStyle='#fff';cx.font=`600 ${gap*.4}px Inter,sans-serif`;cx.fillText(i+1,x,y);});
   if(cursor&&document.activeElement===cv){const[x,y]=xy(cursor);cx.strokeStyle='#1f6b54';cx.lineWidth=3;cx.strokeRect(x-gap/2,y-gap/2,gap,gap);}
   $('caps').textContent=`Stones captured: by Black ${b.caps[1]}, by White ${b.caps[2]}`;
@@ -961,15 +987,18 @@ function draw(){
   else{for(const id of['hint','vary'])$(id).disabled=false;$('end').disabled=false;}
   if(G.waiting)for(const id of['pass','undo','hint','vary','score','end'])$(id).disabled=true;
   $('go').hidden=!(G.waiting||G.ended);
+  if(G.study){$('tip').textContent='';for(const id of['pass','vary','score','end'])$(id).disabled=true;$('hint').disabled=false;$('undo').disabled=!G.study.line.length;$('undo').textContent='Undo';}
+  $('confirm').textContent='Confirm moves: '+(confirmOn?'on':'off');$('confirm').setAttribute('aria-pressed',confirmOn);
+  persist();
   graph();memoryPanel();askButton();preview();
   if(G.ended)$('retry').hidden=true;
 }
-cv.addEventListener('click',e=>{const{pad,gap}=geom(),r=cv.getBoundingClientRect();const x=Math.round((e.clientX-r.left-pad)/gap)+1,y=Math.round((e.clientY-r.top-pad)/gap)+1;if(x>=1&&y>=1&&x<=G.n&&y<=G.n)human(y*G.b.W+x);});
+cv.addEventListener('click',e=>{const{pad,gap}=geom(),r=cv.getBoundingClientRect();const x=Math.round((e.clientX-r.left-pad)/gap)+1,y=Math.round((e.clientY-r.top-pad)/gap)+1;if(x>=1&&y>=1&&x<=G.n&&y<=G.n)tapPoint(y*G.b.W+x);});
 cv.addEventListener('keydown',e=>{const W=G.b.W,mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-W,ArrowDown:W}[e.key];
   if(mv){e.preventDefault();const q=(cursor||G.b.pts[(G.b.pts.length-1)/2])+(cursor?mv:0);if(G.b.c[q]!==3)cursor=q;draw();status(coord(G.b,cursor)+(G.b.c[cursor]?G.b.c[cursor]===1?' black':' white':' empty'));}
   else if((e.key==='Enter'||e.key===' ')&&cursor){e.preventDefault();human(cursor);}});
 $('pass').onclick=()=>{if(!G.over)human(0);};
-$('undo').onclick=()=>{if(G.ended)return;const peek=G.over&&G.b.passes<2,free=peek||G.branch;if(!free&&G.undos<1)return;stop();if(peek){G.over=null;next();return;}if(!free)G.undos--;const s=G.hist.pop();if(!s){G.over=null;newGame(true);return;}restore(s);G.judge=null;say('<p>Move taken back.</p>',false,true);next();};
+$('undo').onclick=()=>{if(G.study){studyUndo();return;}if(G.ended)return;const peek=G.over&&G.b.passes<2,free=peek||G.branch;if(!free&&G.undos<1)return;stop();if(peek){G.over=null;next();return;}if(!free)G.undos--;const s=G.hist.pop();if(!s){G.over=null;newGame(true);return;}restore(s);G.judge=null;say('<p>Move taken back.</p>',false,true);next();};
 $('hint').onclick=()=>{if(G.ended||G.over||(!G.branch&&G.b.toPlay!==G.me))return;if(G.pre&&G.pre.sims>=1200)showHint();else{G.hint='wait';say('<p>Looking…</p>');}};
 $('terr').onclick=e=>{showTerr=!showTerr;e.target.setAttribute('aria-pressed',showTerr);draw();};
 $('vary').onclick=()=>{stop();
@@ -986,6 +1015,7 @@ $('retry').onclick=()=>{const w=G.worst;if(!w||G.ended)return;stop();restore(w.s
   say(`<p><b>Second chance.</b> Last time you played ${coord(w.snap.b,w.move)}. Find something better, then check with Hint.</p>`);next();};
 $('new').onclick=$('go').onclick=()=>newGame(true);
 function setupChanged(what){
+  if(G.study){const v=['size','hc'].map(i=>$(i).value);closeStudy(false);$('size').value=v[0];$('hc').value=v[1];}
   const finished=G.waiting||G.ended||(G.branch?G.branch.snap.b:G.b).passes>=2,played=G.mine>0;
   if(!finished){G.result=null;saveGame();}
   newGame();
@@ -1071,8 +1101,8 @@ const PC=matchMedia('(hover:hover) and (pointer:fine)').matches;
 let mouse=null;const ghostStone=document.createElement('div');ghostStone.id='ghost';ghostStone.hidden=true;
 function preview(){
   ghostStone.hidden=true;
-  if(!PC||!mouse||!G||G.waiting||G.ended||G.over)return;
-  const b=G.b,col=b.toPlay;if(!G.branch&&col!==G.me)return;
+  if(!PC||!mouse||!G||pending||G.waiting||G.ended||G.over)return;
+  const b=G.b,col=b.toPlay;if(!G.branch&&!G.study&&col!==G.me)return;
   const{pad,gap,xy}=geom(),r=cv.getBoundingClientRect(),x=Math.round((mouse[0]-r.left-pad)/gap)+1,y=Math.round((mouse[1]-r.top-pad)/gap)+1;
   if(x<1||y<1||x>G.n||y>G.n)return;
   const p=y*b.W+x;if(b.c[p]||!b.isLegal(p,col)||repeats(b,p,col))return;
@@ -1083,11 +1113,148 @@ function preview(){
 }
 if(PC){
   document.body.classList.add('pc');$('play').append(ghostStone);
-  for(const id of['coach','review','focus','habits'])$(id).closest('details').open=true;
+  for(const id of['coach','review','games','popen','focus','habits'])$(id).closest('details').open=true;
   cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;mouse=[e.clientX,e.clientY];preview();});
   cv.addEventListener('pointerleave',()=>{mouse=null;preview();});
   addEventListener('scroll',()=>{mouse=null;preview();},true);
 }
+/* ---- confirm moves: the first tap shows the stone, a second tap on it places it ---- */
+function tapPoint(p){
+  if(confirmOn&&G.study?.kind!=='puzzle'&&!G.waiting&&!G.ended&&!G.over){
+    const b=G.b,col=b.toPlay,mine=G.study||G.branch||col===G.me;
+    if(mine&&!b.c[p]&&b.isLegal(p,col)&&!repeats(b,p,col)&&pending!==p){pending=p;draw();status(`Tap ${coord(b,p)} again to place your stone.`);return;}
+  }
+  pending=0;human(p);
+}
+$('confirm').onclick=()=>{confirmOn=!confirmOn;pending=0;try{localStorage.setItem('sensei-confirm',confirmOn?'on':'off');}catch(e){}draw();};
+/* ---- an unfinished game is kept in this browser and picked up next time ---- */
+const RESUME='sensei-resume';
+function persist(){
+  if(!G||G.study)return;
+  const b=G.branch?G.branch.snap.b:G.b;
+  try{
+    if(G.waiting||G.ended||G.result||b.passes>=2||!G.log.length)localStorage.removeItem(RESUME);
+    else localStorage.setItem(RESUME,JSON.stringify({id:G.id,ts:G.ts,n:G.n,hc:G.hc,me:G.me,pick:G.pick,komi:G.komi,level:G.level,log:G.log,undos:G.undos,asks:G.asks,tutorial:!!G.tutorial,guess:G.guess,guessed:G.guessed,graph:G.graph,hits:G.hits,tries:G.tries,focus:$('focus').value}));
+  }catch(e){}
+}
+function readResume(){try{const r=JSON.parse(localStorage.getItem(RESUME));return r&&Array.isArray(r.log)&&[9,13,19].includes(r.n)?r:null;}catch(e){return null;}}
+function resume(r){
+  stop();$('size').value=r.n;$('level').value=r.level;$('color').value=r.pick;$('hc').value=r.hc;$('focus').value=r.focus;$('focus').dispatchEvent(new Event('change'));
+  const b=setupBoard(r.n,r.hc);
+  G={pick:r.pick,waiting:false,undos:r.undos,asks:r.asks,id:r.id,ts:r.ts,log:[],result:null,guess:r.guess,guessed:r.guessed,n:r.n,me:r.me,hc:r.hc,b,komi:r.komi,level:r.level,tutorial:r.tutorial,hist:[],seen:new Set([b.c.join('')]),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
+  for(const m of r.log){
+    const col=G.b.toPlay;if(m&&!G.b.isLegal(m,col))break;
+    if(col===G.me){G.graph=r.graph.slice(0,G.mine);G.hist.push(snapshot());if(m)G.mine++;}
+    G.log.push(m);G.b.play(m,col);G.seen.add(G.b.c.join(''));
+  }
+  G.graph=r.graph.slice();G.hits=r.hits;G.tries=r.tries;relearn();
+  say('<p><b>Welcome back.</b> Your game is where you left it.</p>',false,true);next();
+}
+/* ---- replay and puzzles borrow the board; the game in progress waits in study.back ---- */
+function studyUI(){
+  const k=G.study?.kind;$('study').hidden=!k;$('study').className='panel '+(k||'');
+  document.body.classList.toggle('studying',!!k);document.body.classList.toggle('puzzle',k==='puzzle');
+}
+function openStudy(study,n){
+  const back=G.study?G.study.back:{g:G,coach:$('coach').innerHTML,status:$('status').textContent};
+  stop();disarm();study.back=back;study.line=[];
+  const b=new Board(n);
+  G={study,waiting:false,undos:0,asks:0,id:'study',ts:0,log:[],result:null,guess:0,guessed:0,n,me:1,hc:0,b,komi:7.5,level:+$('level').value,hist:[],seen:new Set(),graph:[],over:null,hint:null,pre:null,own:null,branch:null,mine:0,hits:0,tries:0,msg:'',worst:null};
+  cursor=null;studyUI();
+}
+function closeStudy(go=true){
+  if(!G.study)return;
+  const{back}=G.study;stop();G=back.g;G.over=null;G.hint=null;G.level=+$('level').value;
+  $('size').value=G.n;$('hc').value=G.hc;studyUI();$('coach').innerHTML=back.coach;
+  if(go){next();if(G.ended)status(back.status);}
+}
+function showTop(){$('play').scrollIntoView({block:'start'});if(document.body.classList.contains('big'))$('play').scrollTop=0;}
+function studyNext(){
+  draw();const s=G.study;
+  if(s.kind==='puzzle')return;
+  search(G.b,8000,30000,(res,done)=>{G.pre=res;G.preDone=done;G.own=res.own;if(G.hint==='wait'&&(res.sims>=1200||done))showHint();if(showTerr)draw();});
+}
+function studyTap(p){
+  const s=G.study,b=G.b;
+  if(s.kind==='puzzle'){puzzleTap(p);return;}
+  const col=b.toPlay;
+  if(p&&(!b.isLegal(p,col)||repeats(b,p,col))){status(b.c[p]?'That point is taken.':'That move is not allowed here.');return;}
+  stop();s.line.push(p);click();b.play(p,col);G.seen.add(b.c.join(''));G.hint=null;G.pre=null;G.own=null;replayText();studyNext();
+}
+function studyUndo(){const s=G.study;if(s.kind!=='replay'||!s.line.length)return;replayGo(s.i,s.line.slice(0,-1));}
+/* replay */
+let listed='';
+function gameList(){
+  const list=recent().filter(g=>g.moves&&g.moves.length),sig=list.map(g=>g.id+g.moves.length+g.result).join();
+  if(sig===listed&&$('games').options.length)return;listed=sig;
+  const chosen=$('games').value;$('games').textContent='';
+  for(const g of list)$('games').add(new Option(`${new Date(g.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} · ${g.n}×${g.n} · ${g.result==='win'?'Won':g.result==='loss'?'Lost':'Not finished'} · ${g.moves.length} moves`,g.id));
+  if(!list.length)$('games').add(new Option('No saved games yet',''));
+  if(list.some(g=>g.id===chosen))$('games').value=chosen;
+  $('ropen').disabled=!list.length;
+}
+function replayGo(i,line=[]){
+  const s=G.study;stop();s.i=Math.max(0,Math.min(s.boards.length-1,i));s.line=line.slice();
+  G.b=s.boards[s.i].clone();G.seen=new Set(s.boards.slice(0,s.i+1).map(x=>x.c.join('')));
+  for(const p of s.line){G.b.play(p,G.b.toPlay);G.seen.add(G.b.c.join(''));}
+  G.hint=null;G.pre=null;G.own=null;replayText();studyNext();
+}
+function replayText(){
+  const s=G.study,total=s.boards.length-1,last=s.i?s.moves[s.i-1]:null,who=s.boards[s.i].toPlay===1?'White':'Black';
+  status('Replay: '+(G.b.toPlay===1?'Black':'White')+' to play');
+  $('sprompt').textContent=s.i?`Move ${s.i} of ${total}: ${who} ${last?'played '+coord(G.b,last):'passed'}.`:`Start of the game (${total} moves).`;
+  $('sfeed').textContent=s.line.length?`Trying your own line (${s.line.length} move${s.line.length>1?'s':''}). Use the arrows to return to the game.`:'Tap the board to try a different move from here.';
+  $('rfirst').disabled=$('rprev').disabled=!s.i&&!s.line.length;$('rnext').disabled=$('rlast').disabled=s.i===total;
+}
+$('ropen').onclick=()=>{
+  const g=games.get($('games').value);if(!g)return;
+  const b=setupBoard(g.n,g.hc),boards=[b.clone()],moves=[];
+  for(const m of g.moves){if(m&&!b.isLegal(m,b.toPlay))break;b.play(m,b.toPlay);moves.push(m);boards.push(b.clone());}
+  openStudy({kind:'replay',boards,moves,i:0},g.n);G.me=g.me;
+  $('coach').innerHTML=coachOn?'<p>Replay. Press <b>Hint</b> to see strong moves in any position.</p>':COACH_OFF;
+  replayGo(0);showTop();
+};
+$('rfirst').onclick=()=>replayGo(0);
+$('rprev').onclick=()=>replayGo(G.study.line.length?G.study.i:G.study.i-1);
+$('rnext').onclick=()=>replayGo(G.study.i+1);
+$('rlast').onclick=()=>replayGo(G.study.boards.length-1);
+$('sclose').onclick=()=>closeStudy();
+/* puzzles: 9x9, you are Black; points are [column,row] from the top left */
+const PUZZLES=[
+ {type:'Capture',goal:'Capture the white stone.',b:[[3,4],[5,4],[4,3]],w:[[4,4]],a:[4,5],why:'That was White’s last liberty, so the stone comes off the board.'},
+ {type:'Capture',goal:'Capture the two white stones on the edge.',b:[[2,0],[3,1],[4,1]],w:[[3,0],[4,0]],a:[5,0],why:'Stones on the edge have fewer liberties, which makes them easier to capture.'},
+ {type:'Capture',goal:'Capture the white stones in the corner.',b:[[0,1],[1,1]],w:[[0,0],[1,0]],a:[2,0],why:'The corner gives the fewest liberties of all.'},
+ {type:'Capture',goal:'Put both white stones in atari with one move.',b:[[2,3],[3,2],[6,3],[5,2]],w:[[3,3],[5,3]],a:[4,3],why:'This is a double atari. White can only save one of them.'},
+ {type:'Save',goal:'Your stone is in atari. Save it.',b:[[4,4]],w:[[3,4],[5,4],[4,3]],a:[4,5],why:'Extending gave your group three liberties.'},
+ {type:'Save',goal:'Save your stone on the left of the pair by joining it to its friend.',b:[[4,4],[6,4]],w:[[3,4],[4,3],[4,5],[5,3]],a:[5,4],why:'Connected stones share liberties, so they are much harder to capture.'},
+ {type:'Save',goal:'Your stone at E5 is in atari, and running will not work. Find another way.',b:[[4,4],[6,4],[5,3]],w:[[3,4],[4,3],[5,4],[3,5],[4,6]],a:[5,5],why:'Capturing the attacking stone gave your stone a new liberty.'},
+ {type:'Two eyes',goal:'Make your group live with two eyes.',b:[[2,0],[6,0],[2,1],[3,1],[4,1],[5,1],[6,1]],w:[[1,0],[1,1],[7,0],[7,1],[2,2],[3,2],[4,2],[5,2],[6,2]],a:[4,0],why:'The middle point splits your space into two eyes. White can never capture this group.'},
+ {type:'Two eyes',goal:'Stop the white group from making two eyes.',w:[[2,0],[6,0],[2,1],[3,1],[4,1],[5,1],[6,1]],b:[[1,0],[1,1],[7,0],[7,1],[2,2],[3,2],[4,2],[5,2],[6,2]],a:[4,0],why:'You took the vital point, so White has only one eye space left and can be captured.'},
+ {type:'Two eyes',goal:'Make your corner group live with two eyes.',b:[[2,0],[2,1],[1,1],[1,2],[0,2]],w:[[3,0],[3,1],[2,2],[1,3],[0,3]],a:[0,0],why:'The corner point separates two eyes.'}
+];
+let pzDone=new Set();try{pzDone=new Set(JSON.parse(localStorage.getItem('sensei-puzzles')||'[]'));}catch(e){}
+const pcount=()=>{$('pcount').textContent=`${pzDone.size} of ${PUZZLES.length} solved. Practice capturing, saving your stones and making eyes.`;};pcount();
+function loadPuzzle(i){
+  const z=PUZZLES[i];openStudy({kind:'puzzle',i,done:false},9);
+  const b=G.b,at=([x,y])=>(y+1)*b.W+x+1;
+  for(const[list,col]of[[z.b,1],[z.w,2]])for(const q of list)b.play(at(q),col);
+  Object.assign(b,{toPlay:1,last:0,ko:0,moveNo:30,passes:0,caps:[0,0,0]});
+  $('coach').innerHTML=coachOn?'<p>Puzzle time. You play Black.</p>':COACH_OFF;
+  status(`Puzzle ${i+1} of ${PUZZLES.length}: ${z.type}${pzDone.has(i)?' ✓':''}`);
+  $('sprompt').textContent=z.goal;$('sfeed').textContent='You are Black. Tap your move.';
+  $('pprev').disabled=i===0;$('pnext').disabled=i===PUZZLES.length-1;$('pshow').disabled=false;draw();
+}
+function puzzleTap(p){
+  const s=G.study,z=PUZZLES[s.i],b=G.b;if(s.done||b.c[p])return;
+  if(p!==(z.a[1]+1)*b.W+z.a[0]+1){$('sfeed').textContent=`Not quite: ${coord(b,p)} does not do it. Try again.`;return;}
+  s.done=true;click();b.play(p,1);pzDone.add(s.i);try{localStorage.setItem('sensei-puzzles',JSON.stringify([...pzDone]));}catch(e){}pcount();
+  $('pshow').disabled=true;status(`Puzzle ${s.i+1} of ${PUZZLES.length}: ${z.type} ✓`);
+  $('sfeed').textContent='Correct! '+z.why+(s.i===PUZZLES.length-1?' That was the last puzzle.':'');draw();
+}
+$('popen').onclick=()=>{big(false);let i=PUZZLES.findIndex((z,k)=>!pzDone.has(k));loadPuzzle(i<0?0:i);showTop();};
+$('pprev').onclick=()=>loadPuzzle(G.study.i-1);
+$('pnext').onclick=()=>loadPuzzle(G.study.i+1);
+$('pshow').onclick=()=>{const z=PUZZLES[G.study.i],b=G.b,p=(z.a[1]+1)*b.W+z.a[0]+1;G.hint=[{move:p}];draw();$('sfeed').textContent=`The answer is ${coord(b,p)}. Tap it to see why.`;};
 /* ---- help for new players ---- */
 const TERMS=[
  ['Atari','atari','A group with only one liberty left. It can be captured on the next move.'],
@@ -1203,7 +1370,7 @@ $('guide').addEventListener('close',()=>{$('def').hidden=true;try{localStorage.s
 
 addEventListener('resize',draw);
 new MutationObserver(draw).observe(document.documentElement,{attributes:true});
-makeWorker();newGame();watch();linked.forEach(linkTerms);
+const unfinished=readResume();makeWorker();newGame();if(unfinished)resume(unfinished);watch();linked.forEach(linkTerms);
 try{if(!localStorage.getItem('sensei-guide'))openGuide();}catch(e){}
 })();
 </script>
